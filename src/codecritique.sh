@@ -46,7 +46,8 @@ exec node -e '
     }
   }
   process.env.CODECRITIQUE_SKIP_DOTENV = "1";
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const { ANTHROPIC_API_KEY, ANTHROPIC_FEDERATION_RULE_ID, ACTIONS_ID_TOKEN_REQUEST_URL } = process.env;
+  if (!ANTHROPIC_API_KEY && !(ANTHROPIC_FEDERATION_RULE_ID && ACTIONS_ID_TOKEN_REQUEST_URL)) {
     console.warn("Warning: ANTHROPIC_API_KEY is not set. Add it to .env or export it before running CodeCritique.");
   }
   let result = spawnSync("codecritique", args, { stdio: "inherit" });
