@@ -62,7 +62,7 @@
     "chalk": "6.0.1",
     "cli-spinner": "0.2.10",
     "commander": "15.1.0",
-    "dotenv": "17.4.2",
+    "dotenv": "18.0.10",
     "fastembed": "3.0.0",
     "glob": "15.0.12",
     "linguist-languages": "9.6.0",
