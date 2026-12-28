@@ -36,7 +36,10 @@
     "linter"
   ],
   "files": [
-    "src/*.js",
+    "src/",
+    "!src/**/*.test.js",
+    "!src/setupTests.js",
+    "!src/test-utils/",
     "README.md",
     "LICENSE"
   ],
