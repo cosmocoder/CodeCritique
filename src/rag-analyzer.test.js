@@ -59,6 +59,7 @@ vi.mock('./feedback-loader.js', () => ({
   generateFeedbackContext: vi.fn().mockReturnValue(''),
   initializeSemanticSimilarity: vi.fn().mockResolvedValue(undefined),
   isSemanticSimilarityAvailable: vi.fn().mockReturnValue(false),
+  DEFAULT_SIMILARITY_THRESHOLD: 0.7,
 }));
 
 vi.mock('./llm.js', () => ({
@@ -240,6 +241,12 @@ describe('rag-analyzer', () => {
     ])('should handle %s', async (_, options) => {
       const result = await runAnalysis('/test/file.js', options);
       expect(result.success).toBe(true);
+    });
+
+    it('should forward an explicit model option to the LLM', async () => {
+      await runAnalysis('/test/file.js', { model: 'claude-3-opus' });
+
+      expect(llm.sendPromptToClaude).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ model: 'claude-3-opus' }));
     });
 
     it('should handle diff-only mode', async () => {
