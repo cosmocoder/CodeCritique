@@ -327,7 +327,6 @@ export async function runCleanup(options = {}) {
 
   // Initialize counters
   let artifactsDeleted = 0;
-  let artifactsProcessed = 0;
   let spaceReclaimed = 0;
   let errorsCount = 0;
   const failedDeletions = [];
@@ -391,7 +390,7 @@ export async function runCleanup(options = {}) {
   });
 
   // Count artifacts that matched patterns/excludes (before age check)
-  artifactsProcessed = processedCount;
+  const artifactsProcessed = processedCount;
 
   if (limitReached) {
     console.log(`⚠️ Reached maximum artifacts per run limit (${maxArtifactsPerRun})`);

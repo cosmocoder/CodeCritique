@@ -110,7 +110,9 @@ async function createBatchedMessage(client, requestParams, options) {
     catch (error) {
       consecutivePollFailures++;
       if (consecutivePollFailures >= MAX_BATCH_POLL_FAILURES) {
-        throw new Error(`Unable to poll Claude message batch ${batch.id} after ${MAX_BATCH_POLL_FAILURES} attempts: ${error.message}`);
+        throw new Error(`Unable to poll Claude message batch ${batch.id} after ${MAX_BATCH_POLL_FAILURES} attempts: ${error.message}`, {
+          cause: error,
+        });
       }
       console.warn(chalk.yellow(`Unable to poll Claude message batch ${batch.id}; retrying: ${error.message}`));
     }
