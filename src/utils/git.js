@@ -366,6 +366,6 @@ export function getFileContentFromGit(filePath, branchOrCommit, workingDir) {
       return '';
     }
     // Re-throw other errors
-    throw new Error(`Failed to get content of ${filePath} from ${branchOrCommit}: ${error.message}`);
+    throw new Error(`Failed to get content of ${filePath} from ${branchOrCommit}: ${error.message}`, { cause: error });
   }
 }

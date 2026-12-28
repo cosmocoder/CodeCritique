@@ -1,6 +1,6 @@
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
-import importPlugin from 'eslint-plugin-import';
+import importPlugin from 'eslint-plugin-import-x';
 import globals from 'globals';
 
 export default [
@@ -21,9 +21,7 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
-      'import/no-named-as-default': 'off',
       'no-unused-vars': ['warn', { vars: 'all', args: 'after-used', ignoreRestSiblings: true }],
-      'sort-imports': 'off',
       'import/order': [
         'warn',
         {
@@ -42,7 +40,6 @@ export default [
           },
         },
       ],
-      'no-process-env': 0,
       'brace-style': ['error', 'stroustrup', { allowSingleLine: false }],
       curly: ['error', 'all'],
       'no-restricted-syntax': [
@@ -84,25 +81,12 @@ export default [
     },
     rules: {
       ...vitest.configs.recommended.rules,
-      'no-extend-native': 0,
-      'require-atomic-updates': 0,
       'vitest/no-conditional-expect': 'off',
     },
   },
 
   // Ignore patterns
   {
-    ignores: [
-      '**/*.md',
-      'docs/**',
-      'dist/**',
-      'build/**',
-      '**/*.d.ts',
-      '.prettierrc',
-      '.editorconfig',
-      '**/*.sh',
-      'node_modules/**',
-      '.git/**',
-    ],
+    ignores: ['docs/**', 'dist/**', 'build/**', '**/*.d.ts', '.claude/worktrees/**'],
   },
 ];

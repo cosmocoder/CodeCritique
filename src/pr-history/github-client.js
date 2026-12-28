@@ -72,10 +72,10 @@ export class GitHubAPIClient {
     }
     catch (error) {
       if (error.status === 403) {
-        throw new Error(`Token lacks permission to access repository ${owner}/${repo}`);
+        throw new Error(`Token lacks permission to access repository ${owner}/${repo}`, { cause: error });
       }
       else if (error.status === 404) {
-        throw new Error(`Repository ${owner}/${repo} not found or not accessible`);
+        throw new Error(`Repository ${owner}/${repo} not found or not accessible`, { cause: error });
       }
       throw error;
     }
