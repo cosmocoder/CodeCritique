@@ -262,7 +262,7 @@ export class ProjectAnalyzer {
 
       verboseLog(verbose, chalk.green('✅ Project analysis complete'));
       verboseLog(verbose, chalk.gray(`   Technologies: ${(projectSummary.technologies || []).join(', ')}`));
-      verboseLog(verbose, chalk.gray(`   Key patterns: ${(projectSummary.keyPatterns || []).length} identified`));
+      verboseLog(verbose, chalk.gray(`   Custom implementations: ${(projectSummary.customImplementations || []).length} identified`));
       verboseLog(verbose, chalk.gray(`   Key files tracked: ${keyFiles.length}`));
 
       return projectSummary;
@@ -589,7 +589,6 @@ Select files following the criteria in the system instructions.`;
       const response = await this.llm.sendPromptToClaude(prompt, {
         model: PROJECT_ANALYSIS_MODEL,
         system: FILE_SELECTION_SYSTEM_PROMPT,
-        temperature: 0.1,
         maxTokens: 1000,
         jsonSchema: fileSelectionSchema,
         strict: true,
@@ -745,69 +744,6 @@ Select files following the criteria in the system instructions.`;
 
 ${fileContents}
 
-## OUTPUT FORMAT
-
-Provide a JSON response with this structure:
-
-{
-  "projectName": "Project name from package.json or inferred",
-  "projectType": "Type of project (web app, mobile app, library, etc.)",
-  "mainFrameworks": ["Primary frameworks/libraries used"],
-  "technologies": ["All technologies, languages, tools identified"],
-  "architecturalPatterns": ["Patterns like MVC, component-based, microservices, etc."],
-  "keyPatterns": [
-    {
-      "pattern": "Custom pattern name",
-      "description": "How this pattern is implemented",
-      "files": ["Relevant file paths"],
-      "usage": "When and how it's used"
-    }
-  ],
-  "customImplementations": [
-    {
-      "name": "Custom feature/hook/utility name",
-      "description": "What it does and HOW it modifies standard library behavior",
-      "files": ["Files where it's defined"],
-      "properties": ["Key properties/methods it exposes"],
-      "usage": "How it should be used",
-      "extendsStandard": "Which standard library/framework objects or APIs this modifies"
-    }
-  ],
-  "apiPatterns": [
-    {
-      "type": "REST/GraphQL/etc",
-      "description": "How APIs are structured",
-      "patterns": ["URL patterns or query patterns"],
-      "authentication": "Auth method if evident"
-    }
-  ],
-  "stateManagement": {
-    "approach": "Redux/Context/Zustand/etc or None",
-    "patterns": ["How state is organized"],
-    "files": ["Key state management files"]
-  },
-  "testingApproach": {
-    "frameworks": ["Testing frameworks used"],
-    "patterns": ["Testing patterns/conventions"],
-    "coverage": ["What types of tests are emphasized"]
-  },
-  "codeStyle": {
-    "conventions": ["Naming conventions, file organization, etc."],
-    "linting": ["ESLint rules or other style enforcement"],
-    "typescript": "Usage level if TypeScript project"
-  },
-  "deploymentInfo": {
-    "platform": "Deployment platform if evident",
-    "containerization": "Docker usage if present",
-    "buildProcess": "Build tool and process"
-  },
-  "reviewGuidelines": [
-    "Specific guidelines for code review based on this project's patterns",
-    "What to look for in PRs",
-    "Common patterns that should be maintained"
-  ]
-}
-
 Follow the analysis guidelines from the system instructions to identify custom implementations and patterns.`;
 
     try {
@@ -815,58 +751,62 @@ Follow the analysis guidelines from the system instructions to identify custom i
         type: 'object',
         additionalProperties: false,
         properties: {
-          projectName: { type: 'string' },
-          projectType: { type: 'string' },
+          projectName: { type: 'string', description: 'Project name from the package manifest, or inferred' },
+          projectType: { type: 'string', description: 'Type of project (web app, mobile app, library, etc.)' },
           mainFrameworks: {
             type: 'array',
             items: { type: 'string' },
+            description: 'Primary frameworks and libraries',
           },
           technologies: {
             type: 'array',
             items: { type: 'string' },
-          },
-          architecture: {
-            type: 'object',
-            properties: {
-              pattern: { type: 'string' },
-              description: { type: 'string' },
-              layers: {
-                type: 'array',
-                items: { type: 'string' },
-              },
-            },
-          },
-          keyComponents: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                name: { type: 'string' },
-                type: { type: 'string' },
-                description: { type: 'string' },
-                dependencies: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-              },
-              required: ['name', 'type', 'description'],
-            },
+            description: 'Languages, tools and other technologies, most important first',
           },
           customImplementations: {
             type: 'array',
+            description: 'Custom features, hooks or utilities that reviewers must recognize. At most 5, most important first',
             items: {
               type: 'object',
               properties: {
                 name: { type: 'string' },
-                description: { type: 'string' },
-                extendsStandard: { type: 'string' },
-                files: {
+                description: {
+                  type: 'string',
+                  description: 'What it does, and how it extends or modifies standard library or framework behavior',
+                },
+                properties: {
                   type: 'array',
                   items: { type: 'string' },
+                  description: 'Key properties or methods it exposes. At most 3',
                 },
               },
-              required: ['name', 'description', 'extendsStandard'],
+              required: ['name', 'description', 'properties'],
             },
+          },
+          apiPatterns: {
+            type: 'array',
+            description: 'APIs that the project exposes or calls. Empty if there are none',
+            items: {
+              type: 'object',
+              properties: {
+                type: { type: 'string', description: 'REST, GraphQL, etc.' },
+                description: { type: 'string', description: 'How the API is structured, called and authenticated' },
+              },
+              required: ['type', 'description'],
+            },
+          },
+          stateManagement: {
+            type: 'object',
+            properties: {
+              approach: { type: 'string', description: 'Redux, Context, Zustand, etc. "Unknown" if there is none' },
+              patterns: { type: 'array', items: { type: 'string' }, description: 'How state is organized' },
+            },
+            required: ['approach', 'patterns'],
+          },
+          reviewGuidelines: {
+            type: 'array',
+            items: { type: 'string' },
+            description: "Specific code review guidelines based on this project's patterns. At most 6, most important first",
           },
         },
         required: [
@@ -874,16 +814,16 @@ Follow the analysis guidelines from the system instructions to identify custom i
           'projectType',
           'mainFrameworks',
           'technologies',
-          'architecture',
-          'keyComponents',
           'customImplementations',
+          'apiPatterns',
+          'stateManagement',
+          'reviewGuidelines',
         ],
       };
 
       const response = await this.llm.sendPromptToClaude(prompt, {
         model: PROJECT_ANALYSIS_MODEL,
         system: PROJECT_SUMMARY_SYSTEM_PROMPT,
-        temperature: 0.1,
         maxTokens: 4000,
         jsonSchema: projectSummarySchema,
       });
@@ -953,27 +893,14 @@ Follow the analysis guidelines from the system instructions to identify custom i
       projectType: summary.projectType || 'Unknown',
       mainFrameworks: Array.isArray(summary.mainFrameworks) ? summary.mainFrameworks : [],
       technologies: Array.isArray(summary.technologies) ? summary.technologies : [],
-      architecturalPatterns: Array.isArray(summary.architecturalPatterns) ? summary.architecturalPatterns : [],
-      keyPatterns: Array.isArray(summary.keyPatterns) ? summary.keyPatterns : [],
       customImplementations: Array.isArray(summary.customImplementations) ? summary.customImplementations : [],
       apiPatterns: Array.isArray(summary.apiPatterns) ? summary.apiPatterns : [],
-      stateManagement: summary.stateManagement || {
-        approach: 'Unknown',
-        patterns: [],
+      stateManagement: {
+        approach: summary.stateManagement?.approach || 'Unknown',
+        patterns: Array.isArray(summary.stateManagement?.patterns) ? summary.stateManagement.patterns : [],
       },
       reviewGuidelines: Array.isArray(summary.reviewGuidelines) ? summary.reviewGuidelines : [],
-      // Preserve any other fields that might exist
-      ...summary,
     };
-
-    // Ensure stateManagement has required structure
-    if (validatedSummary.stateManagement && typeof validatedSummary.stateManagement === 'object') {
-      validatedSummary.stateManagement = {
-        approach: validatedSummary.stateManagement.approach || 'Unknown',
-        patterns: Array.isArray(validatedSummary.stateManagement.patterns) ? validatedSummary.stateManagement.patterns : [],
-        ...validatedSummary.stateManagement,
-      };
-    }
 
     verboseLog(
       {},
@@ -1010,14 +937,9 @@ Follow the analysis guidelines from the system instructions to identify custom i
       projectType: 'Unknown',
       mainFrameworks: [],
       technologies,
-      architecturalPatterns: [],
-      keyPatterns: [],
       customImplementations: [],
       apiPatterns: [],
-      stateManagement: { approach: 'Unknown', patterns: [], files: [] },
-      testingApproach: { frameworks: [], patterns: [], coverage: [] },
-      codeStyle: { conventions: [], linting: [], typescript: 'Unknown' },
-      deploymentInfo: { platform: 'Unknown', containerization: false, buildProcess: 'Unknown' },
+      stateManagement: { approach: 'Unknown', patterns: [] },
       reviewGuidelines: [
         'Follow established patterns in the codebase',
         'Maintain consistency with existing code style',
