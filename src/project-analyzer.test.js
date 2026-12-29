@@ -141,8 +141,6 @@ describe('ProjectAnalyzer', () => {
           projectType: 'Node.js CLI',
           mainFrameworks: ['Node.js'],
           technologies: ['JavaScript', 'Node.js'],
-          architecture: { pattern: 'Module-based', description: 'desc', layers: [] },
-          keyComponents: [],
           customImplementations: [],
         }),
         json: {
@@ -150,8 +148,6 @@ describe('ProjectAnalyzer', () => {
           projectType: 'Node.js CLI',
           mainFrameworks: ['Node.js'],
           technologies: ['JavaScript', 'Node.js'],
-          architecture: { pattern: 'Module-based', description: 'desc', layers: [] },
-          keyComponents: [],
           customImplementations: [],
         },
       });
@@ -662,8 +658,6 @@ describe('ProjectAnalyzer', () => {
         projectType: 'Node.js CLI',
         mainFrameworks: ['Node.js'],
         technologies: ['JavaScript'],
-        architecture: { pattern: 'Module-based', description: 'desc', layers: [] },
-        keyComponents: [],
         customImplementations: [],
       };
 
@@ -682,6 +676,31 @@ describe('ProjectAnalyzer', () => {
       expect(result.projectName).toBe('test-project');
       expect(result.analysisDate).toBeDefined();
       expect(result.projectPath).toBe(mockProjectPath);
+    });
+
+    it('should request exactly the fields that the validated and fallback summaries provide', async () => {
+      analyzer.llm = llm;
+
+      await analyzer.generateProjectSummary(mockKeyFiles, mockProjectPath);
+
+      const [prompt, { jsonSchema }] = llm.sendPromptToClaude.mock.calls[0];
+      const fields = Object.keys(jsonSchema.properties);
+      expect(fields).toEqual([
+        'projectName',
+        'projectType',
+        'mainFrameworks',
+        'technologies',
+        'customImplementations',
+        'apiPatterns',
+        'stateManagement',
+        'reviewGuidelines',
+      ]);
+      expect(jsonSchema.required).toEqual(fields);
+      expect(jsonSchema.properties.customImplementations.items.properties).toHaveProperty('properties');
+      expect(Object.keys(analyzer.validateProjectSummary({}))).toEqual(fields);
+      expect(Object.keys(analyzer.createFallbackSummary(mockProjectPath))).toEqual(expect.arrayContaining(fields));
+      // The schema is the only field list; a second one in the prompt can contradict it.
+      expect(prompt).not.toContain('"projectName"');
     });
 
     it('should return fallback summary on LLM error', async () => {
@@ -781,6 +800,19 @@ describe('ProjectAnalyzer', () => {
 
       expect(result.mainFrameworks).toEqual(['React']);
       expect(result.stateManagement.approach).toBe('Redux');
+    });
+
+    it('should replace malformed fields and drop unknown ones', () => {
+      const result = analyzer.validateProjectSummary({
+        projectName: 'test',
+        technologies: 'TypeScript',
+        stateManagement: { approach: 'Redux', patterns: 'slices' },
+        keyPatterns: [],
+      });
+
+      expect(result.technologies).toEqual([]);
+      expect(result.stateManagement).toEqual({ approach: 'Redux', patterns: [] });
+      expect(result).not.toHaveProperty('keyPatterns');
     });
   });
 

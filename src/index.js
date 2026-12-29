@@ -694,7 +694,7 @@ async function generateEmbeddings(options) {
           `   Technologies: ${projectSummary.technologies.slice(0, 5).join(', ')}${projectSummary.technologies.length > 5 ? '...' : ''}`
         )
       );
-      verboseLog(options, chalk.gray(`   Key patterns: ${projectSummary.keyPatterns.length}`));
+      verboseLog(options, chalk.gray(`   Custom implementations: ${projectSummary.customImplementations.length}`));
     }
     catch (error) {
       console.error(chalk.red('⚠️ Project analysis failed but continuing:'), error.message);
