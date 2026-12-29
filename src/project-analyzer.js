@@ -589,7 +589,6 @@ Select files following the criteria in the system instructions.`;
       const response = await this.llm.sendPromptToClaude(prompt, {
         model: PROJECT_ANALYSIS_MODEL,
         system: FILE_SELECTION_SYSTEM_PROMPT,
-        temperature: 0.1,
         maxTokens: 1000,
         jsonSchema: fileSelectionSchema,
         strict: true,
@@ -883,7 +882,6 @@ Follow the analysis guidelines from the system instructions to identify custom i
       const response = await this.llm.sendPromptToClaude(prompt, {
         model: PROJECT_ANALYSIS_MODEL,
         system: PROJECT_SUMMARY_SYSTEM_PROMPT,
-        temperature: 0.1,
         maxTokens: 4000,
         jsonSchema: projectSummarySchema,
       });

@@ -436,7 +436,7 @@ Batch mode trades latency for Anthropic's Message Batches API discount. Processi
 > - Posts both individual comments and summary comments to PRs
 > - Limits to 25 comments maximum
 > - Tracks feedback to improve future reviews
-> - Uses optimal temperature and similarity thresholds
+> - Uses optimal similarity thresholds
 
 > **See [GitHub Actions Advanced Configuration](docs/GITHUB_ACTIONS.md)** for output values, skipping reviews with labels, custom model settings, and more.
 

@@ -128,14 +128,14 @@ describe('sendPromptToClaude', () => {
       expect(result.content).toBe('The real answer');
     });
 
-    it('should omit temperature for models that reject sampling parameters', async () => {
+    it.each(['claude-sonnet-5', 'claude-haiku-4-5'])('should not send sampling parameters to %s', async (model) => {
       mockMessagesCreate.mockResolvedValue({
         content: [{ type: 'text', text: 'Response' }],
-        model: 'claude-sonnet-5',
+        model,
         usage: {},
       });
 
-      await sendPromptToClaude('Test prompt', { temperature: 0.5 });
+      await sendPromptToClaude('Test prompt', { model, temperature: 0.5 });
 
       expect(mockMessagesCreate.mock.calls[0][0]).not.toHaveProperty('temperature');
     });
@@ -169,18 +169,6 @@ describe('sendPromptToClaude', () => {
       expect(mockMessagesCreate.mock.calls[0][0].tools[0]).not.toHaveProperty('strict');
     });
 
-    it('should keep temperature for models that still accept it', async () => {
-      mockMessagesCreate.mockResolvedValue({
-        content: [{ type: 'text', text: 'Response' }],
-        model: 'claude-haiku-4-5',
-        usage: {},
-      });
-
-      await sendPromptToClaude('Test prompt', { model: 'claude-haiku-4-5', temperature: 0.1 });
-
-      expect(mockMessagesCreate).toHaveBeenCalledWith(expect.objectContaining({ temperature: 0.1 }));
-    });
-
     it('should use custom options', async () => {
       mockMessagesCreate.mockResolvedValue({
         content: [{ type: 'text', text: 'Response' }],
@@ -191,7 +179,6 @@ describe('sendPromptToClaude', () => {
       await sendPromptToClaude('Test prompt', {
         model: 'claude-3-opus',
         maxTokens: 8192,
-        temperature: 0.5,
         system: 'Custom system prompt',
       });
 
@@ -199,7 +186,6 @@ describe('sendPromptToClaude', () => {
         expect.objectContaining({
           model: 'claude-3-opus',
           max_tokens: 8192,
-          temperature: 0.5,
           system: [
             {
               type: 'text',

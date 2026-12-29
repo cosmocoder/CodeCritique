@@ -64,7 +64,7 @@ program
   .option('--no-color', 'Disable colored output')
   .option('--verbose', 'Show verbose output')
   .option('--model <model>', 'LLM model to use (e.g., claude-sonnet-5)')
-  .option('--temperature <number>', 'LLM temperature', parseFloat, 0.2)
+  .option('--temperature <number>', 'Deprecated: has no effect')
   .option('--max-tokens <number>', 'LLM max tokens', parseIntegerOption, 8192)
   .option('--cache-ttl <ttl>', 'Cache TTL for LLM prompts: "5m" (default, no extra cost) or "1h" (extended, extra cost for writes)', '5m')
   .option('--batch', 'Use the asynchronous Anthropic Message Batches API for lower-cost reviews')
@@ -348,7 +348,6 @@ async function runCodeReview(options) {
   const reviewOptions = {
     verbose: options.verbose,
     model: options.model,
-    temperature: options.temperature,
     maxTokens: options.maxTokens,
     cacheTtl: options.cacheTtl,
     batch: options.batch,

@@ -752,7 +752,6 @@ async function callLLMForAnalysis(context, options = {}) {
 
     // Call LLM with the prompt (supports both cached and non-cached structures)
     const llmResponse = await sendPromptToLLM(prompt, {
-      temperature: 0,
       maxTokens: maxTokens,
       model: options.model,
       isJsonMode: true, // Standardize on using JSON mode if available
