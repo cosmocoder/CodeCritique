@@ -104,8 +104,9 @@ runs:
         # Feedback cache key prefix (used for restore/save) - scoped to this PR
         echo "FEEDBACK_CACHE_KEY=ai-review-feedback-${{ github.repository_id }}-pr-${{ github.event.pull_request.number }}" >> $GITHUB_ENV
 
-    # Check if PR has skip label and exit early if present
+    # A step cannot end a composite action, so every later step must check the `skip` output.
     - name: Check for skip label
+      id: skip-check
       if: github.event.pull_request.labels
       shell: bash
       env:
@@ -114,31 +115,35 @@ runs:
       run: |
         if echo "$PR_LABELS" | jq -e --arg label "$SKIP_LABEL" 'index($label)' > /dev/null; then
           echo "⏭️  Skipping AI review - PR has '$SKIP_LABEL' label"
-          exit 0
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "✅ No skip label found, proceeding with review"
         fi
-        echo "✅ No skip label found, proceeding with review"
 
     # Create a symlink to the action repository to access sibling composite actions.
     # This workaround is needed because GitHub Actions doesn't support relative paths
     # to sibling actions when the action is used from external repositories.
     # The symlink allows us to reference ./.action-repo/.github/actions/setup-tool
     - name: Link current action repo
+      if: steps.skip-check.outputs.skip != 'true'
       shell: bash
       run: ln -fs "$(realpath "${{ github.action_path }}/../../..")" "$GITHUB_WORKSPACE/.action-repo"
 
     - name: Setup CodeCritique Tool
       id: setup-tool
+      if: steps.skip-check.outputs.skip != 'true'
       uses: ./.action-repo/.github/actions/setup-tool
       with:
         github-token: ${{ github.token }}
 
     - name: Cleanup link
-      if: always()
+      if: always() && steps.skip-check.outputs.skip != 'true'
       shell: bash
       run: rm -f "$GITHUB_WORKSPACE/.action-repo"
 
     - name: Restore feedback cache
       id: feedback-cache
+      if: steps.skip-check.outputs.skip != 'true'
       uses: actions/cache/restore@v4
       with:
         path: ${{ github.workspace }}/.ai-feedback
@@ -160,6 +165,7 @@ runs:
     # base is reachable -- the minimum history needed for correct ancestry checks
     # on a shallow checkout. On a complete checkout this loop is skipped entirely.
     - name: Fetch base branch for parent detection
+      if: steps.skip-check.outputs.skip != 'true'
       shell: bash
       working-directory: ${{ github.workspace }}
       env:
@@ -194,6 +200,7 @@ runs:
 
     - name: Run AI Code Review
       id: review
+      if: steps.skip-check.outputs.skip != 'true'
       shell: bash
       working-directory: ${{ steps.setup-tool.outputs.tool-root }}
       env:
@@ -308,7 +315,7 @@ runs:
         cat review_output.json
 
     - name: Post PR Comments
-      if: ${{ github.event_name == 'pull_request' }}
+      if: github.event_name == 'pull_request' && steps.skip-check.outputs.skip != 'true'
       uses: actions/github-script@v7
       env:
         REVIEW_OUTPUT_PATH: ${{ steps.setup-tool.outputs.tool-root }}/review_output.json
@@ -320,6 +327,7 @@ runs:
 
     - name: Prepare feedback for cache
       id: prepare-feedback
+      if: steps.skip-check.outputs.skip != 'true'
       shell: bash
       run: |
         # Consolidate feedback files into the cache directory
@@ -345,7 +353,7 @@ runs:
       continue-on-error: true
 
     - name: Save feedback cache
-      if: steps.prepare-feedback.outputs.has-feedback == 'true'
+      if: steps.prepare-feedback.outputs.has-feedback == 'true' && steps.skip-check.outputs.skip != 'true'
       uses: actions/cache/save@v4
       with:
         path: ${{ github.workspace }}/.ai-feedback
@@ -353,6 +361,7 @@ runs:
       continue-on-error: true
 
     - name: Upload review report
+      if: steps.skip-check.outputs.skip != 'true'
       uses: actions/upload-artifact@v4
       with:
         name: ai-review-report-${{ github.event.pull_request.number || 'branch' }}
