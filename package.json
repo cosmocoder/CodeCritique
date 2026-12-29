@@ -66,7 +66,7 @@
     "fastembed": "3.0.0",
     "glob": "15.0.12",
     "linguist-languages": "9.6.0",
-    "lru-cache": "11.6.0",
+    "lru-cache": "11.6.8",
     "minimatch": "11.0.23",
     "stopwords-iso": "1.1.0"
   },
