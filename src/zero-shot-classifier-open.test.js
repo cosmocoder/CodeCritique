@@ -38,7 +38,8 @@ describe('OpenZeroShotClassifier', () => {
       await openClassifier.initialize();
 
       expect(pipeline).toHaveBeenCalledWith('zero-shot-classification', 'Xenova/mobilebert-uncased-mnli', {
-        quantized: true,
+        dtype: 'fp32',
+        device: 'cpu',
       });
       expect(openClassifier.isInitialized).toBe(true);
     });
@@ -118,24 +119,15 @@ describe('OpenZeroShotClassifier', () => {
       await openClassifier.initialize();
     });
 
-    it('should classify technologies with confidence scores', async () => {
-      const result = await openClassifier.classifyTechnologies('Building a React app with TypeScript');
-
-      expect(result.length).toBeGreaterThan(0);
-      expect(result[0]).toHaveProperty('technology');
-      expect(result[0]).toHaveProperty('confidence');
-    });
-
     it('should filter results below minimum confidence', async () => {
       mockClassifier.mockResolvedValue({
         labels: ['This text is about React', 'This text is about obscure-lib'],
         scores: [0.9, 0.1],
       });
 
-      const result = await openClassifier.classifyTechnologies('React app', 0.3);
+      const result = await openClassifier.classifyTechnologies('React app');
 
-      expect(result.length).toBe(1);
-      expect(result[0].technology).toBe('React');
+      expect(result).toEqual([{ technology: 'React', confidence: 0.9 }]);
     });
 
     it('should use cache for repeated queries', async () => {
@@ -171,24 +163,15 @@ describe('OpenZeroShotClassifier', () => {
       await openClassifier.initialize();
     });
 
-    it('should classify document domains', async () => {
-      const result = await openClassifier.classifyDomain('Building React components for the UI');
-
-      expect(result.length).toBeGreaterThan(0);
-      expect(result[0]).toHaveProperty('domain');
-      expect(result[0]).toHaveProperty('confidence');
-    });
-
     it('should filter results below minimum confidence', async () => {
       mockClassifier.mockResolvedValue({
         labels: ['This is frontend/UI documentation', 'This is security documentation'],
         scores: [0.9, 0.2],
       });
 
-      const result = await openClassifier.classifyDomain('Frontend guide', 0.3);
+      const result = await openClassifier.classifyDomain('Frontend guide');
 
-      expect(result.length).toBe(1);
-      expect(result[0].domain).toBe('frontend/UI');
+      expect(result).toEqual([{ domain: 'frontend/UI', confidence: 0.9 }]);
     });
 
     it('should use cache for repeated queries', async () => {
@@ -211,18 +194,7 @@ describe('OpenZeroShotClassifier', () => {
 
   describe('classifyDocument', () => {
     beforeEach(async () => {
-      mockClassifier.mockImplementation((text, hypotheses) => {
-        if (hypotheses[0].includes('This text is about')) {
-          return {
-            labels: hypotheses,
-            scores: hypotheses.map(() => 0.5),
-          };
-        }
-        return {
-          labels: hypotheses,
-          scores: hypotheses.map(() => 0.5),
-        };
-      });
+      mockClassifier.mockImplementation((_text, labels) => ({ labels, scores: labels.map(() => 0.5) }));
       await openClassifier.initialize();
     });
 
@@ -251,14 +223,12 @@ describe('OpenZeroShotClassifier', () => {
     it('should create patterns for common tech naming conventions', () => {
       const patterns = openClassifier.techPatterns;
 
-      expect(patterns.length).toBeGreaterThan(0);
       expect(patterns.some((p) => p.test('vue.js'))).toBe(true);
     });
   });
 
   describe('buildKnownTechnologies', () => {
     it('should include technologies from JSON file', () => {
-      expect(openClassifier.knownTechnologies.size).toBeGreaterThan(0);
       expect(openClassifier.knownTechnologies.has('react')).toBe(true);
     });
 

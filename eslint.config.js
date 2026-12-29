@@ -42,6 +42,7 @@ export default [
       ],
       'brace-style': ['error', 'stroustrup', { allowSingleLine: false }],
       curly: ['error', 'all'],
+      'no-restricted-imports': ['error', { name: 'fastembed', message: 'Use loadFastEmbed() from fastembed-loader.js.' }],
       'no-restricted-syntax': [
         'error',
         {
@@ -82,6 +83,7 @@ export default [
     rules: {
       ...vitest.configs.recommended.rules,
       'vitest/no-conditional-expect': 'off',
+      'no-restricted-imports': 'off',
     },
   },
 

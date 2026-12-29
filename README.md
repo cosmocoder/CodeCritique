@@ -126,6 +126,12 @@ ANTHROPIC_API_KEY=your_key npx codecritique analyze --file app.py
 
 ### Installation Options
 
+On Linux x64, the install downloads about 460 MB of GPU files that CodeCritique does not use. To skip this download, set this variable before you install or run `npx`:
+
+```bash
+export ONNXRUNTIME_NODE_INSTALL_CUDA=skip
+```
+
 #### Option 1: Using npx (Recommended)
 
 The easiest way to use CodeCritique - no installation required:
