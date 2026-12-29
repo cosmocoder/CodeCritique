@@ -710,7 +710,6 @@ async function _initializeClassifier() {
   try {
     verboseLog({}, chalk.blue('Initializing MobileBERT classifier...'));
     const cls = await pipeline('zero-shot-classification', 'Xenova/mobilebert-uncased-mnli', {
-      quantized: true,
       dtype: 'fp32',
       device: 'cpu',
     });
@@ -721,7 +720,6 @@ async function _initializeClassifier() {
     console.warn(chalk.yellow('⚠ Failed to initialize MobileBERT, trying fallback model...'));
     try {
       const cls = await pipeline('zero-shot-classification', 'Xenova/distilbert-base-uncased-mnli', {
-        quantized: true,
         dtype: 'fp32',
         device: 'cpu',
       });

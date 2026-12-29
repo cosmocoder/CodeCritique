@@ -99,6 +99,7 @@ src/
 │   ├── database.js          # LanceDB database manager
 │   ├── file-processor.js    # File processing for embeddings
 │   ├── model-manager.js     # Embedding model management
+│   ├── fastembed-loader.js  # Loads FastEmbed on the shared ONNX runtime
 │   ├── cache-manager.js     # Caching layer
 │   ├── similarity-calculator.js  # Vector similarity search
 │   ├── constants.js         # Embedding constants
@@ -171,6 +172,7 @@ The main entry point handling:
 - **`database.js`**: LanceDB operations for storing/querying vectors
 - **`file-processor.js`**: Processes code files into embeddable chunks
 - **`model-manager.js`**: Manages FastEmbed model lifecycle
+- **`fastembed-loader.js`**: Loads FastEmbed on the ONNX runtime of `@huggingface/transformers`. Never import `fastembed` directly: two native runtimes in one process crash Node.js
 - **`similarity-calculator.js`**: Vector similarity search implementation
 
 ### `src/pr-history/` - PR Analysis

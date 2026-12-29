@@ -131,7 +131,8 @@ class OpenZeroShotClassifier {
       verboseLog({}, 'Initializing open-ended zero-shot classifier...');
 
       this.classifier = await pipeline('zero-shot-classification', 'Xenova/mobilebert-uncased-mnli', {
-        quantized: true,
+        dtype: 'fp32',
+        device: 'cpu',
       });
 
       this.isInitialized = true;

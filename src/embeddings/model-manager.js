@@ -20,11 +20,11 @@
 
 import fs from 'node:fs';
 import chalk from 'chalk';
-import { EmbeddingModel, FlagEmbedding } from 'fastembed';
 import { debug, verboseLog } from '../utils/logging.js';
 import { EMBEDDING_DIMENSIONS, MODEL_NAME_STRING, MAX_RETRIES } from './constants.js';
 import { FASTEMBED_CACHE_DIR } from './constants.js';
 import { createModelInitializationError, createEmbeddingGenerationError } from './errors.js';
+import { loadFastEmbed } from './fastembed-loader.js';
 
 // ============================================================================
 // MODEL MANAGER CLASS
@@ -68,8 +68,6 @@ export class ModelManager {
 
     // Start initialization and store the promise
     this.modelInitializationPromise = (async () => {
-      const modelIdentifier = EmbeddingModel.BGESmallENV15;
-
       // Only print logs if we haven't initialized before
       if (!this.modelInitialized) {
         verboseLog({}, chalk.blue(`Attempting to initialize fastembed model. Identifier: ${this.modelNameString}`));
@@ -77,6 +75,9 @@ export class ModelManager {
       }
 
       try {
+        const { EmbeddingModel, FlagEmbedding } = await loadFastEmbed();
+        const modelIdentifier = EmbeddingModel.BGESmallENV15;
+
         if (!fs.existsSync(this.cacheDir)) {
           verboseLog({}, chalk.yellow(`Creating fastembed cache directory: ${this.cacheDir}`));
           fs.mkdirSync(this.cacheDir, { recursive: true });

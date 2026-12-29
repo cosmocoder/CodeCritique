@@ -38,7 +38,8 @@ describe('OpenZeroShotClassifier', () => {
       await openClassifier.initialize();
 
       expect(pipeline).toHaveBeenCalledWith('zero-shot-classification', 'Xenova/mobilebert-uncased-mnli', {
-        quantized: true,
+        dtype: 'fp32',
+        device: 'cpu',
       });
       expect(openClassifier.isInitialized).toBe(true);
     });
