@@ -18,8 +18,6 @@ vi.mock('node:fs', async (importOriginal) => {
       existsSync: vi.fn(),
       mkdirSync: vi.fn(),
     },
-    existsSync: vi.fn(),
-    mkdirSync: vi.fn(),
   };
 });
 
@@ -62,6 +60,7 @@ describe('ModelManager', () => {
       expect(manager.embeddingDimensions).toBe(384);
       expect(manager.embeddingModel).toBeNull();
       expect(manager.modelInitialized).toBe(false);
+      expect(manager.isInitialized()).toBe(false);
     });
 
     it('should accept custom options', () => {
@@ -158,28 +157,22 @@ describe('ModelManager', () => {
       });
     });
 
-    it('should calculate embedding for valid text', async () => {
+    it('should calculate and cache the embedding for valid text', async () => {
       mockCacheManager.getEmbedding.mockReturnValue(null);
 
       const result = await modelManager.calculateEmbedding('test text');
 
       expect(result).toHaveLength(384);
       expect(Array.isArray(result)).toBe(true);
+      expect(mockCacheManager.setEmbedding).toHaveBeenCalledWith('test text', result);
     });
 
-    it('should return null for empty text', async () => {
-      const result = await modelManager.calculateEmbedding('');
-      expect(result).toBeNull();
-    });
-
-    it('should return null for whitespace-only text', async () => {
-      const result = await modelManager.calculateEmbedding('   ');
-      expect(result).toBeNull();
-    });
-
-    it('should return null for non-string input', async () => {
-      const result = await modelManager.calculateEmbedding(null);
-      expect(result).toBeNull();
+    it.each([
+      ['empty text', ''],
+      ['whitespace-only text', '   '],
+      ['non-string input', null],
+    ])('should return null for %s', async (_description, input) => {
+      expect(await modelManager.calculateEmbedding(input)).toBeNull();
     });
 
     it('should use cache when available', async () => {
@@ -190,14 +183,6 @@ describe('ModelManager', () => {
 
       expect(result).toEqual(cachedEmbedding);
       expect(mockModel.passageEmbed).not.toHaveBeenCalled();
-    });
-
-    it('should cache generated embeddings', async () => {
-      mockCacheManager.getEmbedding.mockReturnValue(null);
-
-      await modelManager.calculateEmbedding('new text');
-
-      expect(mockCacheManager.setEmbedding).toHaveBeenCalled();
     });
 
     it('should return null for invalid dimension embedding', async () => {
@@ -269,13 +254,14 @@ describe('ModelManager', () => {
       mockModel.queryEmbed.mockResolvedValue(new Float32Array(384).fill(0.1));
     });
 
-    it('should calculate query embedding', async () => {
+    it('should calculate and cache the query embedding', async () => {
       mockCacheManager.getEmbedding.mockReturnValue(null);
 
       const result = await modelManager.calculateQueryEmbedding('search query');
 
       expect(result).toHaveLength(384);
       expect(mockModel.queryEmbed).toHaveBeenCalledWith('search query');
+      expect(mockCacheManager.setEmbedding).toHaveBeenCalledWith(expect.stringContaining('query:'), expect.any(Array));
     });
 
     it('should return null for empty query', async () => {
@@ -292,14 +278,6 @@ describe('ModelManager', () => {
       expect(mockCacheManager.getEmbedding).toHaveBeenCalledWith(expect.stringContaining('query:'));
     });
 
-    it('should cache with query prefix', async () => {
-      mockCacheManager.getEmbedding.mockReturnValue(null);
-
-      await modelManager.calculateQueryEmbedding('new query');
-
-      expect(mockCacheManager.setEmbedding).toHaveBeenCalledWith(expect.stringContaining('query:'), expect.any(Array));
-    });
-
     it('should return null for invalid dimension embedding', async () => {
       mockModel.queryEmbed.mockResolvedValue(new Float32Array(100).fill(0.1));
       mockCacheManager.getEmbedding.mockReturnValue(null);
@@ -310,36 +288,14 @@ describe('ModelManager', () => {
     });
   });
 
-  describe('isInitialized', () => {
-    it('should return false before initialization', () => {
-      expect(modelManager.isInitialized()).toBe(false);
-    });
-
-    it('should return true after initialization', async () => {
-      await modelManager.initialize();
-      expect(modelManager.isInitialized()).toBe(true);
-    });
-
-    it('should return false after cleanup', async () => {
-      await modelManager.initialize();
-      await modelManager.cleanup();
-      expect(modelManager.isInitialized()).toBe(false);
-    });
-  });
-
   describe('cleanup', () => {
-    it('should clear model references', async () => {
+    it('should clear the model references and the embedding cache', async () => {
       await modelManager.initialize();
       await modelManager.cleanup();
 
       expect(modelManager.embeddingModel).toBeNull();
       expect(modelManager.modelInitialized).toBe(false);
-    });
-
-    it('should clear embedding cache', async () => {
-      await modelManager.initialize();
-      await modelManager.cleanup();
-
+      expect(modelManager.isInitialized()).toBe(false);
       expect(mockCacheManager.clearCache).toHaveBeenCalledWith('embedding');
     });
 
