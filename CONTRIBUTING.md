@@ -43,9 +43,9 @@ Thank you for your interest in contributing to CodeCritique! This document provi
 
 ### Prerequisites
 
-- Node.js 24 or newer
+- Node.js 26 or newer
 - npm 11 or newer
-- Maintainer tooling is pinned with Volta to Node.js 24.15.0 and npm 11.12.1.
+- Maintainer tooling is pinned with Volta to Node.js 26.15.1 and npm 11.21.3.
 - Git (for diff-based analysis)
 - Anthropic API key (for LLM analysis features)
 

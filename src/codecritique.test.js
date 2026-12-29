@@ -59,7 +59,7 @@ printf "arg=%s\\n" "$@"
 
 describe('codecritique.sh', () => {
   it.each([
-    [20, 'Error: CodeCritique requires Node.js 24 or newer (found v20.0.0).\n'],
+    [25, 'Error: CodeCritique requires Node.js 26 or newer (found v25.0.0).\n'],
     ['not-a-version', 'Error: Unable to determine the Node.js major version (received: not-a-version).\n'],
   ])('rejects unsupported Node version output: %s', async (nodeVersion, stderr) => {
     await expect(runWrapper(null, [], 'codecritique', {}, false, nodeVersion)).rejects.toMatchObject({

@@ -6,7 +6,7 @@
 # Check if Node.js is installed
 if ! command -v node &> /dev/null; then
     echo "Error: Node.js is required but not installed."
-    echo "Please install Node.js 24 or newer: https://nodejs.org/"
+    echo "Please install Node.js 26 or newer: https://nodejs.org/"
     exit 1
 fi
 
@@ -15,8 +15,8 @@ if ! [[ "$node_major_version" =~ ^[0-9]+$ ]]; then
     echo "Error: Unable to determine the Node.js major version (received: $node_major_version)." >&2
     exit 1
 fi
-if [ "$node_major_version" -lt 24 ]; then
-    echo "Error: CodeCritique requires Node.js 24 or newer (found $(node --version))." >&2
+if [ "$node_major_version" -lt 26 ]; then
+    echo "Error: CodeCritique requires Node.js 26 or newer (found $(node --version))." >&2
     exit 1
 fi
 
