@@ -17,7 +17,7 @@ This document provides comprehensive guidance for AI coding agents working on th
 
 ### Tech Stack
 
-- **Runtime**: Node.js >= 24
+- **Runtime**: Node.js >= 26
 - **Language**: JavaScript (ES modules)
 - **Testing**: Vitest with coverage
 - **Linting**: ESLint
