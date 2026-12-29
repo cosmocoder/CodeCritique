@@ -236,7 +236,7 @@ jobs:
           verbose: true
 ```
 
-When a PR has the skip label, the workflow will exit early with a message:
+When a PR has the skip label, the action skips the setup, review, and comment steps. The action outputs are empty, and the log shows this message:
 
 ```
 ⏭️  Skipping AI review - PR has 'no-ai-review' label
@@ -247,6 +247,8 @@ To use this feature:
 1. Create a label in your repository (e.g., `no-ai-review` or `ai-review-disabled`)
 2. Add the label to any PR you want to skip
 3. The action will automatically detect it and skip the review
+
+Add the label before the review starts. If you add it during a run, that run continues, and the label takes effect on the next push to the PR.
 
 #### Custom Model and Performance Settings
 
