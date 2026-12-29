@@ -94,6 +94,11 @@
       "@huggingface/transformers": "$@huggingface/transformers"
     }
   },
+  "knip": {
+    "ignoreDependencies": [
+      "@semantic-release/.+"
+    ]
+  },
   "volta": {
     "node": "26.15.1",
     "npm": "11.21.3"
