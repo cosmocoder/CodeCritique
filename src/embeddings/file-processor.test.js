@@ -217,8 +217,8 @@ describe('FileProcessor', () => {
         select: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockResolvedValue([{ id: 'existing-structure', content_hash: 'different' }]),
       });
-      await processor.generateDirectoryStructureEmbedding();
-      expect(mockTable.delete).toHaveBeenCalled();
+      await processor.generateDirectoryStructureEmbedding({ rootDir: '/project' });
+      expect(mockTable.delete).toHaveBeenCalledWith("project_path = '/project' AND id IN ('existing-structure')");
     });
 
     it('should return false when embedding calculation fails', async () => {
@@ -444,7 +444,7 @@ describe('FileProcessor', () => {
           .mockResolvedValue([{ id: 'old-record', path: 'file.js', content_hash: 'different', last_modified: new Date().toISOString() }]),
       });
       const result = await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
-      expect(mockTable.delete).toHaveBeenCalledWith("id IN ('old-record')");
+      expect(mockTable.delete).toHaveBeenCalledWith("project_path = '/test' AND id IN ('old-record')");
       expect(result.processed).toBeGreaterThanOrEqual(0);
     });
 
@@ -460,6 +460,7 @@ describe('FileProcessor', () => {
       mockTable.delete.mockRejectedValue(new Error('Delete failed'));
       const result = await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
       expect(console.warn).toHaveBeenCalled();
+      expect(mockTable.delete).toHaveBeenNthCalledWith(2, "project_path = '/test' AND id IN ('old-record')");
       expect(result.processed).toBeGreaterThanOrEqual(0);
     });
 

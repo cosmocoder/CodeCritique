@@ -48,6 +48,7 @@ For comprehensive guidelines, see **AGENTS.md** in the project root.
 - Treat `content_hash` as the source of truth for embedding freshness. Do not rely on `mtime` for correctness, especially in CI.
 - Full `embeddings:generate` scans may prune stale file and document embeddings. Partial `--files` runs must not prune unrelated embeddings.
 - Project-structure embeddings and retrieval are scoped by full `project_path`, not directory basename.
+- Delete embedding rows by `project_path` and `id` together. Different projects can have rows with the same `id`.
 - Retrieval should only use project-scoped rows whose backing files still exist.
 
 ### Key Commands

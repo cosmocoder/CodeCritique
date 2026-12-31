@@ -345,7 +345,7 @@ describe('DatabaseManager', () => {
       await dbManager.clearProjectEmbeddings("/test/it's/project/deep");
 
       expect(queryChain.where).toHaveBeenCalledWith("project_path = '/test/it''s/project/deep'");
-      expect(mockTable.delete).toHaveBeenCalledWith("id = 'record''1'");
+      expect(mockTable.delete).toHaveBeenCalledWith("project_path = '/test/it''s/project/deep' AND id IN ('record''1')");
     });
 
     it('should handle non-existent database', async () => {
@@ -414,7 +414,7 @@ describe('DatabaseManager', () => {
       const deleted = await dbManager.pruneProjectFileEmbeddings('/test/project/deep', new Set(['src/keep.js']));
       expect(deleted).toBe(1);
       expect(query.select).toHaveBeenCalledWith(['id', 'path', 'type']);
-      expect(mockTable.delete).toHaveBeenCalledWith("id IN ('drop-file')");
+      expect(mockTable.delete).toHaveBeenCalledWith("project_path = '/test/project/deep' AND id IN ('drop-file')");
       expect(mockTable.delete).not.toHaveBeenCalledWith(expect.stringContaining('structure'));
     });
 
@@ -433,6 +433,25 @@ describe('DatabaseManager', () => {
       expect(deleted).toBe(1);
       expect(query.select).toHaveBeenCalledWith(['id', 'original_document_path']);
       expect(mockTable.delete).toHaveBeenCalledWith(expect.stringContaining('drop-doc'));
+    });
+
+    it('should stay within the project when it deletes rows one at a time after a failed batch', async () => {
+      mockDb.tableNames.mockResolvedValue(['file_embeddings']);
+      mockTable.query.mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        toArray: vi.fn().mockResolvedValue([
+          { id: 'one', path: 'one.js', type: 'file' },
+          { id: 'two', path: 'two.js', type: 'file' },
+        ]),
+      });
+      mockTable.delete.mockRejectedValueOnce(new Error('Batch failed'));
+
+      expect(await dbManager.pruneProjectFileEmbeddings('/test/project/deep')).toBe(2);
+      expect(mockTable.delete.mock.calls.slice(1)).toEqual([
+        ["project_path = '/test/project/deep' AND id IN ('one')"],
+        ["project_path = '/test/project/deep' AND id IN ('two')"],
+      ]);
     });
   });
 

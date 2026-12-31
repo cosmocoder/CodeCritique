@@ -75,6 +75,7 @@ This document provides comprehensive guidance for AI coding agents working on th
   - Full directory scans update changed files and prune stale embeddings for deleted files and documents.
   - Partial `--files` runs update only the requested files and must not prune unrelated embeddings.
 - Project-structure embeddings are scoped by full `project_path`, not by directory basename.
+- Delete embedding rows by `project_path` and `id` together. Different projects can have rows with the same `id`.
 - Retrieval should only return project-scoped context and should validate that referenced files still exist before using stored content.
 - Project summaries should be refreshed when the embedding inventory changes, not only when previously tracked key files change.
 
