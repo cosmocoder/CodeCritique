@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Embeddings Error Handling
  *
@@ -70,9 +71,9 @@ export class EmbeddingError extends Error {
    * Create a new EmbeddingError
    *
    * @param {string} message - Error message
-   * @param {string} code - Error code from ERROR_CODES
-   * @param {Error} [originalError] - Original error that caused this error
-   * @param {Object} [context] - Additional context information
+   * @param {string} [code] - Error code, usually from ERROR_CODES
+   * @param {Error|null} [originalError] - Original error that caused this error
+   * @param {Record<string, unknown>} [context] - Additional context information
    */
   constructor(message, code = ERROR_CODES.UNKNOWN_ERROR, originalError = null, context = {}) {
     super(message);
@@ -150,8 +151,8 @@ export class ValidationError extends EmbeddingError {
    * Create a new ValidationError
    *
    * @param {string} message - Error message
-   * @param {Error} [originalError] - Original error that caused this error
-   * @param {Object} [context] - Additional context information
+   * @param {Error|null} [originalError] - Original error that caused this error
+   * @param {Record<string, unknown>} [context] - Additional context information
    */
   constructor(message, originalError = null, context = {}) {
     super(message, ERROR_CODES.VALIDATION_ERROR, originalError, context);
@@ -163,8 +164,8 @@ export class ValidationError extends EmbeddingError {
  * Create a specific error for model initialization failures
  *
  * @param {string} message - Error message
- * @param {Error} [originalError] - Original error
- * @param {Object} [context] - Additional context
+ * @param {Error|null} [originalError] - Original error
+ * @param {Record<string, unknown>} [context] - Additional context
  * @returns {EmbeddingError} New EmbeddingError instance
  */
 export function createModelInitializationError(message, originalError = null, context = {}) {
@@ -175,8 +176,8 @@ export function createModelInitializationError(message, originalError = null, co
  * Create a specific error for database failures
  *
  * @param {string} message - Error message
- * @param {Error} [originalError] - Original error
- * @param {Object} [context] - Additional context
+ * @param {Error|null} [originalError] - Original error
+ * @param {Record<string, unknown>} [context] - Additional context
  * @returns {EmbeddingError} New EmbeddingError instance
  */
 export function createDatabaseError(message, originalError = null, context = {}) {
@@ -187,8 +188,8 @@ export function createDatabaseError(message, originalError = null, context = {})
  * Create a specific error for embedding generation failures
  *
  * @param {string} message - Error message
- * @param {Error} [originalError] - Original error
- * @param {Object} [context] - Additional context
+ * @param {Error|null} [originalError] - Original error
+ * @param {Record<string, unknown>} [context] - Additional context
  * @returns {EmbeddingError} New EmbeddingError instance
  */
 export function createEmbeddingGenerationError(message, originalError = null, context = {}) {
@@ -199,8 +200,8 @@ export function createEmbeddingGenerationError(message, originalError = null, co
  * Create a specific error for file processing failures
  *
  * @param {string} message - Error message
- * @param {Error} [originalError] - Original error
- * @param {Object} [context] - Additional context
+ * @param {Error|null} [originalError] - Original error
+ * @param {Record<string, unknown>} [context] - Additional context
  * @returns {EmbeddingError} New EmbeddingError instance
  */
 export function createFileProcessingError(message, originalError = null, context = {}) {

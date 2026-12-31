@@ -1456,9 +1456,22 @@ Analyze ALL PR FILES above using the 5-stage methodology:
 }
 
 /**
+ * @typedef {import('./utils/review-results.js').ReviewIssue} ReviewIssue
+ * @typedef {import('./utils/review-results.js').HolisticFindings} HolisticFindings
+ */
+
+/**
+ * @typedef {Object} LLMResponse
+ * @property {string} content - Response text, or the serialized tool output
+ * @property {string} model - Model that produced the response
+ * @property {import('@anthropic-ai/sdk').Anthropic.Usage} usage - Token usage
+ * @property {HolisticFindings & { issues?: ReviewIssue[], fileSpecificIssues?: Record<string, ReviewIssue[]> }} [json] - Tool output, set when a JSON schema was requested
+ */
+
+/**
  * Parse LLM analysis response
  *
- * @param {string} rawResponse - Raw LLM response
+ * @param {LLMResponse} rawResponse - LLM response with the parsed tool output in `json`
  * @returns {Object} Parsed analysis response
  */
 function parseAnalysisResponse(rawResponse) {

@@ -71,11 +71,14 @@ npm run lint             # Run ESLint
 npm run lint:fix         # Fix linting issues
 npm run prettier         # Format code
 npm run prettier:ci      # Check formatting (CI mode)
+npm run test:types       # Type check opted-in files
 npm test                 # Run tests
 npm run test:watch       # Run tests in watch mode
 npm run test:coverage    # Run tests with coverage report
 npm run knip             # Check for unused dependencies
 ```
+
+The type check covers only files that opt in with `// @ts-check` on the first line.
 
 ### Project Structure
 
@@ -349,6 +352,7 @@ Run all checks:
 ```bash
 npm run lint          # Linting passes
 npm run prettier:ci   # Code is formatted
+npm run test:types    # Opted-in files type check
 npm test              # All tests pass
 npm run knip          # No unused dependencies
 ```

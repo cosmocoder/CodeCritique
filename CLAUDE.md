@@ -70,7 +70,10 @@ npm run test:coverage # Test with coverage
 npm run lint          # Run ESLint
 npm run lint:fix      # Fix linting issues
 npm run prettier      # Format code
+npm run test:types    # Type check opted-in files
 ```
+
+The type check covers only files that opt in with `// @ts-check` on the first line.
 
 ### Architecture
 

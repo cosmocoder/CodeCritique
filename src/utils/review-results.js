@@ -1,24 +1,149 @@
+// @ts-check
 /**
  * Helpers for summarizing review results across file-level and PR-level findings.
  */
 
+/**
+ * @typedef {Object} CodeSuggestion
+ * @property {number} startLine
+ * @property {number} [endLine]
+ * @property {string} oldCode
+ * @property {string} newCode
+ */
+
+/**
+ * File-level issue.
+ *
+ * @typedef {Object} ReviewIssue
+ * @property {string} type
+ * @property {string} severity
+ * @property {string} description
+ * @property {number[]} lineNumbers
+ * @property {string} [suggestion]
+ * @property {CodeSuggestion} [codeSuggestion]
+ * @property {string} [category]
+ */
+
+/**
+ * Cross-file or cross-chunk issue before normalization.
+ *
+ * @typedef {Object} RawPRLevelIssue
+ * @property {string} [type]
+ * @property {string} [severity]
+ * @property {string} [description]
+ * @property {string} [message] - Used when `description` is missing
+ * @property {string} [suggestion]
+ * @property {string} [recommendation] - Used when `suggestion` is missing
+ * @property {string|string[]} [files]
+ * @property {string|string[]} [affectedFiles]
+ * @property {string|string[]} [filePaths]
+ * @property {number[]} [lineNumbers]
+ */
+
+/**
+ * @typedef {Object} Recommendation
+ * @property {string} [category]
+ * @property {string} [suggestion]
+ * @property {string} [priority]
+ * @property {string} [impact]
+ */
+
+/**
+ * @typedef {Object} HolisticFindings
+ * @property {string} [summary]
+ * @property {string} [overallSummary] - Used in preference to `summary`
+ * @property {RawPRLevelIssue[]} [crossFileIssues]
+ * @property {Array<string|Recommendation>} [recommendations]
+ */
+
+/**
+ * Holistic findings, either direct or wrapped in `results`.
+ *
+ * @typedef {HolisticFindings & { results?: HolisticFindings }} HolisticAnalysis
+ */
+
+/**
+ * Review result for one file.
+ *
+ * @typedef {Object} ReviewResult
+ * @property {boolean} success
+ * @property {string} [filePath]
+ * @property {string} [language]
+ * @property {boolean} [skipped]
+ * @property {boolean} [partial] - True when only some chunks of the file succeeded
+ * @property {string} [message]
+ * @property {string} [error]
+ * @property {{ summary?: string, issues?: ReviewIssue[] }} [results]
+ * @property {HolisticAnalysis} [holisticAnalysis]
+ */
+
+/**
+ * Review result for a whole run.
+ *
+ * @typedef {Object} AggregateReviewResult
+ * @property {boolean} success
+ * @property {ReviewResult[]} [results]
+ * @property {string} [message]
+ * @property {string} [error]
+ * @property {{ holisticAnalysis?: HolisticAnalysis }} [prContext]
+ * @property {HolisticAnalysis} [holisticAnalysis]
+ * @property {RawPRLevelIssue[]} [crossChunkIssues]
+ */
+
+/**
+ * @typedef {Object} PRLevelIssue
+ * @property {string} type
+ * @property {'cross-file'} source
+ * @property {string} severity
+ * @property {string} description
+ * @property {string} suggestion
+ * @property {string[]} files
+ * @property {number[]} lineNumbers
+ */
+
+/**
+ * @typedef {Object} PRLevelFindings
+ * @property {string|null} summary
+ * @property {PRLevelIssue[]} issues
+ * @property {string[]} recommendations
+ */
+
+/**
+ * @param {ReviewResult[]} [reviewResults]
+ * @returns {number} Number of file-level issues
+ */
 export function getFileLevelIssueCount(reviewResults = []) {
   return reviewResults.reduce((sum, result) => sum + (result?.results?.issues?.length || 0), 0);
 }
 
+/**
+ * @param {Partial<PRLevelFindings>} [prLevelFindings]
+ * @returns {boolean} True when any PR-level finding exists
+ */
 export function hasPRLevelFindings(prLevelFindings = {}) {
   return Boolean(prLevelFindings.summary || prLevelFindings.issues?.length || prLevelFindings.recommendations?.length);
 }
 
+/**
+ * Collect and deduplicate PR-level findings.
+ *
+ * @param {ReviewResult[]} [reviewResults]
+ * @param {Partial<AggregateReviewResult>} [aggregateResult]
+ * @returns {PRLevelFindings}
+ */
 export function collectPRLevelFindings(reviewResults = [], aggregateResult = {}) {
+  /** @type {PRLevelFindings} */
   const findings = {
     summary: null,
     issues: [],
     recommendations: [],
   };
+  /** @type {Set<string>} */
   const seenIssues = new Set();
+  /** @type {Set<string>} */
   const seenRecommendations = new Set();
 
+  /** @param {string|Recommendation} recommendation */
   const addRecommendation = (recommendation) => {
     if (!recommendation) {
       return;
@@ -31,6 +156,10 @@ export function collectPRLevelFindings(reviewResults = [], aggregateResult = {})
     }
   };
 
+  /**
+   * @param {RawPRLevelIssue} issue
+   * @param {PRLevelIssue['source']} source
+   */
   const addIssue = (issue, source) => {
     const normalized = normalizePRLevelIssue(issue, source);
     if (!normalized.description) {
@@ -52,6 +181,7 @@ export function collectPRLevelFindings(reviewResults = [], aggregateResult = {})
     seenIssues.add(key);
   };
 
+  /** @param {HolisticAnalysis} [analysis] */
   const addHolisticAnalysis = (analysis) => {
     const results = analysis?.results || analysis;
     if (!results) {
@@ -82,6 +212,11 @@ export function collectPRLevelFindings(reviewResults = [], aggregateResult = {})
   return findings;
 }
 
+/**
+ * @param {RawPRLevelIssue|undefined} issue
+ * @param {PRLevelIssue['source']} source
+ * @returns {PRLevelIssue}
+ */
 function normalizePRLevelIssue(issue = {}, source) {
   const files = issue.files || issue.affectedFiles || issue.filePaths || [];
   const fileList = Array.isArray(files) ? files : [files];
@@ -97,6 +232,10 @@ function normalizePRLevelIssue(issue = {}, source) {
   };
 }
 
+/**
+ * @param {string|Recommendation} recommendation
+ * @returns {string}
+ */
 function normalizeRecommendation(recommendation) {
   if (typeof recommendation === 'string') {
     return recommendation;
@@ -110,6 +249,10 @@ function normalizeRecommendation(recommendation) {
   return String(recommendation);
 }
 
+/**
+ * @param {RawPRLevelIssue} [issue]
+ * @returns {string}
+ */
 function normalizeCrossChunkPattern(issue = {}) {
   const description = issue.description || issue.message;
   const suggestion = issue.suggestion || issue.recommendation;
