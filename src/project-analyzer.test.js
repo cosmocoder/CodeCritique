@@ -533,6 +533,7 @@ describe('ProjectAnalyzer', () => {
         mockTable.query.mockImplementation(() => {
           let columns;
           let clause;
+          let rowLimit;
           const chain = {
             select: (selected) => {
               columns = selected;
@@ -542,7 +543,10 @@ describe('ProjectAnalyzer', () => {
               clause = where;
               return chain;
             },
-            limit: () => chain,
+            limit: (limit) => {
+              rowLimit = limit;
+              return chain;
+            },
             toArray: async () => {
               let kind = 'whereClause';
               if (!columns.includes('content')) {
@@ -558,22 +562,19 @@ describe('ProjectAnalyzer', () => {
                 throw new Error('Query failed');
               }
               if (kind === 'metadata') {
-                return metadataRows.map((metadata) => ({ ...metadata }));
+                return metadataRows.slice(0, rowLimit).map((metadata) => ({ ...metadata }));
               }
               if (kind === 'content') {
-                return contentRows.map((content) => ({ ...content }));
+                return contentRows
+                  .filter((content) => clause.includes(`'${content.path}'`))
+                  .slice(0, rowLimit)
+                  .map((content) => ({ ...content }));
               }
               return clause.includes("'%index%'") ? [{ ...row('web/src/index.js'), content: 'from where clause' }] : [];
             },
           };
           return chain;
         });
-      });
-
-      it('should read term candidates once per run', async () => {
-        await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
-
-        expect(reads).toEqual(['metadata', 'content', 'whereClause', 'whereClause', 'whereClause']);
       });
 
       it('should keep depth order, deduplication, content and the last matching category', async () => {
@@ -641,12 +642,14 @@ describe('ProjectAnalyzer', () => {
         expect(result.map((file) => file.path)).toContain('src/api.js');
       });
 
-      it('should query again on a second run', async () => {
-        await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
-        await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
+      it('should read term candidates once per run and again on the next run', async () => {
+        const readsPerRun = ['metadata', 'content', 'whereClause', 'whereClause', 'whereClause'];
 
-        expect(reads).toHaveLength(10);
-        expect(reads.filter((kind) => kind === 'metadata')).toHaveLength(2);
+        await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
+        expect(reads).toEqual(readsPerRun);
+
+        await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
+        expect(reads).toEqual([...readsPerRun, ...readsPerRun]);
       });
     });
   });

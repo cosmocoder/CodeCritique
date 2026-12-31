@@ -457,19 +457,16 @@ export class ProjectAnalyzer {
           }
           else if (config.terms) {
             const candidates = await loadTermCandidates();
-            return candidates
-              .filter((result) => {
-                const content = result.content.toLowerCase();
-                const pathName = (result.path || '').toLowerCase();
-                const name = (result.name || '').toLowerCase();
-                const matches = config.terms.some(
-                  (term) =>
-                    content.includes(term.toLowerCase()) || pathName.includes(term.toLowerCase()) || name.includes(term.toLowerCase())
-                );
+            return candidates.filter((result) => {
+              const content = result.content.toLowerCase();
+              const pathName = (result.path || '').toLowerCase();
+              const name = (result.name || '').toLowerCase();
+              const matches = config.terms.some(
+                (term) => content.includes(term.toLowerCase()) || pathName.includes(term.toLowerCase()) || name.includes(term.toLowerCase())
+              );
 
-                return matches;
-              })
-              .map((result) => ({ ...result }));
+              return matches;
+            });
           }
           else {
             return await table
