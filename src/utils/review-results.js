@@ -42,8 +42,8 @@
 
 /**
  * @typedef {Object} Recommendation
- * @property {string} category
- * @property {string} suggestion
+ * @property {string} [category]
+ * @property {string} [suggestion]
  * @property {string} [priority]
  * @property {string} [impact]
  */
@@ -57,13 +57,24 @@
  */
 
 /**
- * Structured model output for a file review or a holistic review.
+ * @typedef {Object} CrossFileIssueResponse
+ * @property {string} type
+ * @property {string} severity
+ * @property {string} message
+ * @property {string[]} files
+ * @property {string} [suggestion]
+ * @property {string} [category]
+ */
+
+/**
+ * Structured model output. Keep it aligned with the response schema in `rag-analyzer.js`.
  *
- * @typedef {Omit<HolisticFindings, 'recommendations'> & {
- *   issues?: ReviewIssue[],
- *   fileSpecificIssues?: Record<string, ReviewIssue[]>,
- *   recommendations?: Recommendation[]
- * }} ReviewResponse
+ * @typedef {Object} ReviewResponse
+ * @property {string} summary
+ * @property {ReviewIssue[]} [issues]
+ * @property {CrossFileIssueResponse[]} [crossFileIssues]
+ * @property {Record<string, ReviewIssue[]>} [fileSpecificIssues]
+ * @property {Array<Recommendation & { category: string, suggestion: string }>} [recommendations]
  */
 
 /**

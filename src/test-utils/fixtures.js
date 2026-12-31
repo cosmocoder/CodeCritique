@@ -160,7 +160,7 @@ export function createMockReviewResponse(issues = [], summary = 'Review complete
 
 /**
  * Creates a holistic PR review response
- * @param {Omit<ReviewResponse, 'issues'>} options - Response options
+ * @param {Partial<Omit<ReviewResponse, 'issues'>>} options - Response options
  * @returns {LLMResponse} Mock holistic review response
  */
 export function createMockHolisticReviewResponse(options = {}) {
