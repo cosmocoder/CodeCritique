@@ -505,6 +505,153 @@ describe('ProjectAnalyzer', () => {
       // Should return empty array since queries fail but error is caught
       expect(result).toEqual([]);
     });
+    describe('term candidate reuse', () => {
+      const row = (filePath, language = 'javascript') => ({ path: filePath, name: filePath.split('/').pop(), type: 'code', language });
+      const metadataRows = [
+        row('src/utils/deep/context-provider.js'),
+        row('src/api.js'),
+        row('src/api.js', 'stale'),
+        row('web/src/index.js'),
+        row('package.json', 'json'),
+        row('jest.config.js'),
+      ];
+      const contentRows = [
+        { path: 'src/api.js', content: '' },
+        { path: 'src/api.js', content: 'export const schema = 1; // lib' },
+        { path: 'src/utils/deep/context-provider.js', content: 'export const types = 1;' },
+        { path: 'web/src/index.js', content: 'import lib from "lib";' },
+        { path: 'package.json', content: '{}' },
+        { path: 'jest.config.js', content: 'module.exports = {};' },
+      ];
+
+      let reads;
+      let failOnce;
+
+      beforeEach(() => {
+        reads = [];
+        failOnce = null;
+        mockTable.query.mockImplementation(() => {
+          let columns;
+          let clause;
+          let rowLimit;
+          const chain = {
+            select: (selected) => {
+              columns = selected;
+              return chain;
+            },
+            where: (where) => {
+              clause = where;
+              return chain;
+            },
+            limit: (limit) => {
+              rowLimit = limit;
+              return chain;
+            },
+            toArray: async () => {
+              let kind = 'whereClause';
+              if (!columns.includes('content')) {
+                kind = 'metadata';
+              }
+              else if (clause.includes(' AND path IN (')) {
+                kind = 'content';
+              }
+              reads.push(kind);
+
+              if (kind === failOnce) {
+                failOnce = null;
+                throw new Error('Query failed');
+              }
+              if (kind === 'metadata') {
+                return metadataRows.slice(0, rowLimit).map((metadata) => ({ ...metadata }));
+              }
+              if (kind === 'content') {
+                return contentRows
+                  .filter((content) => clause.includes(`'${content.path}'`))
+                  .slice(0, rowLimit)
+                  .map((content) => ({ ...content }));
+              }
+              return clause.includes("'%index%'") ? [{ ...row('web/src/index.js'), content: 'from where clause' }] : [];
+            },
+          };
+          return chain;
+        });
+      });
+
+      it('should keep depth order, deduplication, content and the last matching category', async () => {
+        const result = await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
+
+        expect(result).toEqual([
+          {
+            path: 'package.json',
+            name: 'package.json',
+            type: 'code',
+            language: 'json',
+            content: '{}',
+            category: 'package',
+            source: 'package-search',
+          },
+          {
+            path: 'jest.config.js',
+            name: 'jest.config.js',
+            type: 'code',
+            language: 'javascript',
+            content: 'module.exports = {};',
+            category: 'config',
+            source: 'config-search',
+          },
+          {
+            path: 'web/src/index.js',
+            name: 'index.js',
+            type: 'code',
+            language: 'javascript',
+            content: 'import lib from "lib";',
+            category: 'utility',
+            source: 'utility-search',
+          },
+          {
+            path: 'src/api.js',
+            name: 'api.js',
+            type: 'code',
+            language: 'javascript',
+            content: 'export const schema = 1; // lib',
+            category: 'backend',
+            source: 'backend-search',
+          },
+          {
+            path: 'src/utils/deep/context-provider.js',
+            name: 'context-provider.js',
+            type: 'code',
+            language: 'javascript',
+            content: 'export const types = 1;',
+            category: 'backend',
+            source: 'backend-search',
+          },
+        ]);
+      });
+
+      it.each([
+        ['metadata', 6],
+        ['content', 7],
+      ])('should read again in the next term category after a failed %s read', async (kind, readCount) => {
+        failOnce = kind;
+
+        const result = await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
+
+        expect(reads).toHaveLength(readCount);
+        expect(result.map((file) => file.path)).not.toContain('package.json');
+        expect(result.map((file) => file.path)).toContain('src/api.js');
+      });
+
+      it('should read term candidates once per run and again on the next run', async () => {
+        const readsPerRun = ['metadata', 'content', 'whereClause', 'whereClause', 'whereClause'];
+
+        await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
+        expect(reads).toEqual(readsPerRun);
+
+        await analyzer.mineKeyFilesFromEmbeddings(mockProjectPath);
+        expect(reads).toEqual([...readsPerRun, ...readsPerRun]);
+      });
+    });
   });
 
   describe('matchesFileType', () => {

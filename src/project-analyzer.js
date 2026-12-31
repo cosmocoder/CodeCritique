@@ -383,6 +383,67 @@ export class ProjectAnalyzer {
       verboseLog({}, chalk.gray(`   📊 Using LanceDB hybrid search for project: ${projectPath}`));
       const projectPathFilter = `project_path = '${escapeSqlString(projectPath)}'`;
 
+      let termCandidates;
+      const loadTermCandidates = async () => {
+        if (termCandidates) {
+          return termCandidates;
+        }
+
+        // Query metadata first and only fetch content for the shallow candidate set used for matching.
+        const allFiles = await table.query().select(['path', 'name', 'type', 'language']).where(projectPathFilter).toArray();
+
+        // Sort by path depth (shorter paths first) to prioritize config files
+        allFiles.sort((a, b) => {
+          const depthA = (a.path || '').split('/').length;
+          const depthB = (b.path || '').split('/').length;
+          return depthA - depthB;
+        });
+
+        // Dedupe by path before capping: transient duplicate rows can exist for
+        // the same file (different content_hash) when a partial run hasn't pruned
+        // stale embeddings, and they would otherwise consume candidate slots and
+        // bloat the content query. Keep the shallowest occurrence (allFiles is
+        // already depth-sorted), then take the first 500 distinct shallow files.
+        const seenPaths = new Set();
+        const sortedFiles = [];
+        for (const file of allFiles) {
+          if (file.path) {
+            if (seenPaths.has(file.path)) {
+              continue;
+            }
+            seenPaths.add(file.path);
+          }
+          sortedFiles.push(file);
+          if (sortedFiles.length >= TERM_SEARCH_CONTENT_CANDIDATE_LIMIT) {
+            break;
+          }
+        }
+        const candidatePaths = sortedFiles.map((file) => file.path).filter(Boolean);
+        const contentByPath = new Map();
+        if (candidatePaths.length > 0) {
+          const pathList = candidatePaths.map((candidatePath) => `'${escapeSqlString(candidatePath)}'`).join(', ');
+          // No row limit here: the result set is already bounded by the IN list of
+          // distinct candidate paths. A limit could truncate rows when duplicate
+          // rows exist for a path, silently dropping content for matched files.
+          const contentResults = await table
+            .query()
+            .select(['path', 'content'])
+            .where(`${projectPathFilter} AND path IN (${pathList})`)
+            .toArray();
+
+          for (const result of contentResults) {
+            // Prefer non-empty content when duplicate rows exist for a path.
+            if (contentByPath.get(result.path)) {
+              continue;
+            }
+            contentByPath.set(result.path, result.content || '');
+          }
+        }
+
+        termCandidates = sortedFiles.map((file) => ({ ...file, content: contentByPath.get(file.path) || '' }));
+        return termCandidates;
+      };
+
       // Unified query function
       const queryFiles = async (config) => {
         try {
@@ -395,80 +456,17 @@ export class ProjectAnalyzer {
               .toArray();
           }
           else if (config.terms) {
-            // For term-based searches, query metadata first and only fetch content for
-            // the shallow candidate set used for matching.
-            const allFiles = await table.query().select(['path', 'name', 'type', 'language']).where(projectPathFilter).toArray();
+            const candidates = await loadTermCandidates();
+            return candidates.filter((result) => {
+              const content = result.content.toLowerCase();
+              const pathName = (result.path || '').toLowerCase();
+              const name = (result.name || '').toLowerCase();
+              const matches = config.terms.some(
+                (term) => content.includes(term.toLowerCase()) || pathName.includes(term.toLowerCase()) || name.includes(term.toLowerCase())
+              );
 
-            // Sort by path depth (shorter paths first) to prioritize config files
-            allFiles.sort((a, b) => {
-              const depthA = (a.path || '').split('/').length;
-              const depthB = (b.path || '').split('/').length;
-              return depthA - depthB;
+              return matches;
             });
-
-            // Dedupe by path before capping: transient duplicate rows can exist for
-            // the same file (different content_hash) when a partial run hasn't pruned
-            // stale embeddings, and they would otherwise consume candidate slots and
-            // bloat the content query. Keep the shallowest occurrence (allFiles is
-            // already depth-sorted), then take the first 500 distinct shallow files.
-            const seenPaths = new Set();
-            const sortedFiles = [];
-            for (const file of allFiles) {
-              if (file.path) {
-                if (seenPaths.has(file.path)) {
-                  continue;
-                }
-                seenPaths.add(file.path);
-              }
-              sortedFiles.push(file);
-              if (sortedFiles.length >= TERM_SEARCH_CONTENT_CANDIDATE_LIMIT) {
-                break;
-              }
-            }
-            if (sortedFiles.length === 0) {
-              return [];
-            }
-
-            const candidatePaths = sortedFiles.map((file) => file.path).filter(Boolean);
-            const contentByPath = new Map();
-            if (candidatePaths.length > 0) {
-              const pathList = candidatePaths.map((candidatePath) => `'${escapeSqlString(candidatePath)}'`).join(', ');
-              // No row limit here: the result set is already bounded by the IN list of
-              // distinct candidate paths. A limit could truncate rows when duplicate
-              // rows exist for a path, silently dropping content for matched files.
-              const contentResults = await table
-                .query()
-                .select(['path', 'content'])
-                .where(`${projectPathFilter} AND path IN (${pathList})`)
-                .toArray();
-
-              for (const result of contentResults) {
-                // Prefer non-empty content when duplicate rows exist for a path.
-                if (contentByPath.get(result.path)) {
-                  continue;
-                }
-                contentByPath.set(result.path, result.content || '');
-              }
-            }
-
-            return sortedFiles
-              .filter((result) => {
-                const content = (contentByPath.get(result.path) || '').toLowerCase();
-                const pathName = (result.path || '').toLowerCase();
-                const name = (result.name || '').toLowerCase();
-                const matches = config.terms.some(
-                  (term) =>
-                    content.includes(term.toLowerCase()) || pathName.includes(term.toLowerCase()) || name.includes(term.toLowerCase())
-                );
-
-                return matches;
-              })
-              .map((result) => {
-                return {
-                  ...result,
-                  content: contentByPath.get(result.path) || '',
-                };
-              });
           }
           else {
             return await table
