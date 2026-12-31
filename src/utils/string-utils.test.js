@@ -34,16 +34,12 @@ describe('slugify', () => {
   });
 
   describe('edge cases', () => {
-    it('should return empty string for null input', () => {
-      expect(slugify(null)).toBe('');
-    });
-
-    it('should return empty string for undefined input', () => {
-      expect(slugify(undefined)).toBe('');
-    });
-
-    it('should return empty string for empty string input', () => {
-      expect(slugify('')).toBe('');
+    it.each([
+      ['null', null],
+      ['undefined', undefined],
+      ['empty string', ''],
+    ])('should return empty string for %s input', (_, input) => {
+      expect(slugify(input)).toBe('');
     });
 
     it('should handle numbers', () => {
@@ -134,16 +130,12 @@ describe('addLineNumbers', () => {
   });
 
   describe('edge cases', () => {
-    it('should return empty string for null input', () => {
-      expect(addLineNumbers(null)).toBe('');
-    });
-
-    it('should return empty string for undefined input', () => {
-      expect(addLineNumbers(undefined)).toBe('');
-    });
-
-    it('should return empty string for empty string input', () => {
-      expect(addLineNumbers('')).toBe('');
+    it.each([
+      ['null', null],
+      ['undefined', undefined],
+      ['empty string', ''],
+    ])('should return empty string for %s input', (_, input) => {
+      expect(addLineNumbers(input)).toBe('');
     });
 
     it('should handle content with trailing newline', () => {
