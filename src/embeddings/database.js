@@ -334,9 +334,7 @@ export class DatabaseManager {
       }
 
       const table = await db.openTable(tableName);
-      const rowCount = escapedProjectPath
-        ? (await table.query().where(`project_path = '${escapedProjectPath}'`).toArray()).length
-        : await table.countRows();
+      const rowCount = escapedProjectPath ? await table.countRows(`project_path = '${escapedProjectPath}'`) : await table.countRows();
 
       stats.tables[tableName] = rowCount;
       stats.totalCount += rowCount;
@@ -688,6 +686,7 @@ export class DatabaseManager {
     const records = await table
       .query()
       .where(`project_path = '${escapeSqlString(resolvedProjectPath)}'`)
+      .select(['id', 'original_document_path'])
       .toArray();
 
     const recordsToDelete = records.filter(
