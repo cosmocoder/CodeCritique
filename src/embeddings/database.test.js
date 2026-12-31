@@ -476,8 +476,11 @@ describe('DatabaseManager', () => {
     it('should throw on add error', async () => {
       mockDb.tableNames.mockResolvedValue(['project_summaries']);
       mockQuery();
-      mockTable.add.mockRejectedValue(new Error('Add failed'));
-      await expect(dbManager.storeProjectSummary('/test/project/deep', {})).rejects.toThrow('Failed to store project summary');
+      const originalError = new Error('Add failed');
+      mockTable.add.mockRejectedValue(originalError);
+      const error = await dbManager.storeProjectSummary('/test/project/deep', {}).catch((rejection) => rejection);
+      expect(error).toMatchObject({ message: 'Failed to store project summary: Add failed', code: 'DB_QUERY_FAILED' });
+      expect(error.originalError).toBe(originalError);
     });
   });
 
@@ -556,8 +559,11 @@ describe('DatabaseManager', () => {
     it('should throw on non-legacy optimization errors', async () => {
       mockDb.tableNames.mockResolvedValue(['pr_comments']);
       mockTable.countRows.mockResolvedValue(100);
-      mockTable.optimize.mockRejectedValue(new Error('Critical error'));
-      await expect(dbManager.updatePRCommentsIndex()).rejects.toThrow('Failed to update PR comments index');
+      const originalError = new Error('Critical error');
+      mockTable.optimize.mockRejectedValue(originalError);
+      const error = await dbManager.updatePRCommentsIndex().catch((rejection) => rejection);
+      expect(error).toMatchObject({ message: 'Failed to update PR comments index: Critical error', code: 'DB_QUERY_FAILED' });
+      expect(error.originalError).toBe(originalError);
     });
 
     it('should handle table not found', async () => {
