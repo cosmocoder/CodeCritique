@@ -29,7 +29,7 @@ import { isPathWithinProject } from '../utils/path-utils.js';
 import { buildIdInFilter, escapeSqlString } from '../utils/string-utils.js';
 import { EMBEDDING_DIMENSIONS, TABLE_NAMES } from './constants.js';
 import { LANCEDB_PATH } from './constants.js';
-import { createDatabaseError, ERROR_CODES } from './errors.js';
+import { createDatabaseError } from './errors.js';
 
 // ============================================================================
 // DATABASE CONFIGURATION
@@ -969,7 +969,7 @@ export class DatabaseManager {
     }
     catch (error) {
       console.error(chalk.red(`Error updating PR comments index: ${error.message}`));
-      throw createDatabaseError(`Failed to update PR comments index: ${error.message}`, ERROR_CODES.INDEX_UPDATE_ERROR, error);
+      throw createDatabaseError(`Failed to update PR comments index: ${error.message}`, error);
     }
   }
 
@@ -1042,7 +1042,7 @@ export class DatabaseManager {
     }
     catch (error) {
       console.error(chalk.red(`Error storing project summary: ${error.message}`));
-      throw createDatabaseError(`Failed to store project summary: ${error.message}`, ERROR_CODES.STORAGE_ERROR, error);
+      throw createDatabaseError(`Failed to store project summary: ${error.message}`, error);
     }
   }
 
