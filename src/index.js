@@ -278,11 +278,6 @@ process.on('exit', () => {
   diagnosticLog(chalk.cyan('Exiting...'));
 });
 
-// REMOVED: Old options processing logic for ignore/severity
-
-// REMOVED: Old LLM import
-// import * as llm from './llm.js';
-
 // Main function to run the code review (Refactored to use cag-review.js)
 async function runCodeReview(options) {
   configureCleanStdoutForDataOutput(options);
@@ -1056,9 +1051,6 @@ function getChangedFiles(targetBranch, workingDir = process.cwd(), explicitBase 
   }
 }
 
-// REMOVED: getFileDiff function - Diffing handled within LLM or specific review modes if needed.
-// REMOVED: checkBranchExists function - Moved to utils.js
-
 // --- Output Formatting Functions --- //
 // These consume the normalized results returned by the RAG review pipeline
 
@@ -1152,8 +1144,6 @@ async function outputJson(reviewResults, options, aggregateResult = {}) {
         error: r.partial ? r.error : undefined,
         language: r.language,
         review: r.results, // Contains summary and actionable issues (with optional codeSuggestion)
-        // Optionally include similar examples if needed
-        // similarExamplesUsed: r.similarExamples
       };
     }),
   };

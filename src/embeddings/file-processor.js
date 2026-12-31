@@ -80,7 +80,6 @@ export class FileProcessor {
   constructor(options = {}) {
     this.modelManager = options.modelManager || null;
     this.databaseManager = options.databaseManager || null;
-    this.cacheManager = options.cacheManager || null;
 
     // Processing state
     this.processedFiles = new Map();

@@ -75,7 +75,6 @@ export default [
         ...vitest.environments.env.globals,
         // Custom test helpers defined in setupTests.js
         createMockEmbedding: 'readonly',
-        createMockStats: 'readonly',
         mockConsole: 'readonly',
         mockConsoleSelective: 'readonly',
       },

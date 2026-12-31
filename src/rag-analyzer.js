@@ -2106,13 +2106,7 @@ async function getContextForFile(filePath, content, options = {}) {
   verboseLog(options, chalk.green(`✅ Found ${prCommentContext.length} relevant PR comments`));
 
   const documentChunks = Array.isArray(guidelineCandidates) ? guidelineCandidates.filter((c) => c.type === 'documentation-chunk') : [];
-  const chunksByDocument = new Map();
-  for (const chunk of documentChunks) {
-    if (!chunksByDocument.has(chunk.path)) {
-      chunksByDocument.set(chunk.path, []);
-    }
-    chunksByDocument.get(chunk.path).push(chunk);
-  }
+  const chunksByDocument = Map.groupBy(documentChunks, (chunk) => chunk.path);
 
   const scoredDocuments = [];
 

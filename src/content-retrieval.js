@@ -14,7 +14,6 @@
 import fs from 'fs';
 import path from 'path';
 import chalk from 'chalk';
-import { CacheManager } from './embeddings/cache-manager.js';
 import { TABLE_NAMES } from './embeddings/constants.js';
 import { DatabaseManager } from './embeddings/database.js';
 import { EmbeddingError } from './embeddings/errors.js';
@@ -38,7 +37,6 @@ export class ContentRetriever {
   constructor(options = {}) {
     this.modelManager = options.modelManager || new ModelManager();
     this.database = options.database || new DatabaseManager();
-    this.cacheManager = options.cacheManager || new CacheManager();
 
     // Initialize caches for performance optimization
     this.h1EmbeddingCache = new Map();
@@ -343,8 +341,7 @@ export class ContentRetriever {
           }
         }
 
-        // OPTIMIZATION 3: Enhanced parallelize main reranking calculations with memory monitoring
-        const rerankingPromises = finalResults.map(async (result) => {
+        for (const result of finalResults) {
           let chunkInitialScore = result.similarity * WEIGHT_INITIAL_SIM;
           let contextMatchBonus = 0;
           let h1RelevanceBonus = 0;
@@ -403,12 +400,7 @@ export class ContentRetriever {
           const finalScore = chunkInitialScore + contextMatchBonus + h1RelevanceBonus + pathSimilarityScore + genericDocPenalty;
           result.similarity = Math.max(0, Math.min(1, finalScore));
           result.reranked = true;
-
-          return result;
-        });
-
-        // Wait for all reranking calculations to complete
-        await Promise.all(rerankingPromises);
+        }
 
         // Log debug info for first few results
         for (let i = 0; i < Math.min(5, finalResults.length); i++) {
@@ -416,7 +408,6 @@ export class ContentRetriever {
           debug(`[SophisticatedRerank] ${result.path?.substring(0, 30)}... Final=${result.similarity.toFixed(4)}`);
         }
 
-        finalResults.sort((a, b) => b.similarity - a.similarity);
         debug('Sophisticated contextual reranking of documentation complete.');
       }
 
