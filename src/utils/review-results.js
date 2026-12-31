@@ -109,6 +109,37 @@
  */
 
 /**
+ * @typedef {Object} ReviewSummary
+ * @property {number} totalFiles
+ * @property {number} filesWithIssues
+ * @property {number} skippedFiles
+ * @property {number} errorFiles
+ * @property {PRLevelFindings} prLevelFindings
+ * @property {number} fileLevelIssues
+ * @property {number} totalIssues - File-level plus PR-level issues
+ */
+
+/**
+ * @param {ReviewResult[]} [reviewResults]
+ * @param {Partial<AggregateReviewResult>} [aggregateResult]
+ * @returns {ReviewSummary}
+ */
+export function summarizeReview(reviewResults = [], aggregateResult = {}) {
+  const prLevelFindings = collectPRLevelFindings(reviewResults, aggregateResult);
+  const fileLevelIssues = getFileLevelIssueCount(reviewResults);
+
+  return {
+    totalFiles: reviewResults.length,
+    filesWithIssues: reviewResults.filter((r) => r.success && !r.skipped && (r.results?.issues?.length ?? 0) > 0).length,
+    skippedFiles: reviewResults.filter((r) => r.skipped).length,
+    errorFiles: reviewResults.filter((r) => !r.success).length,
+    prLevelFindings,
+    fileLevelIssues,
+    totalIssues: fileLevelIssues + prLevelFindings.issues.length,
+  };
+}
+
+/**
  * @param {ReviewResult[]} [reviewResults]
  * @returns {number} Number of file-level issues
  */
