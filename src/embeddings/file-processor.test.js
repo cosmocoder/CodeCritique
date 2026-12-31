@@ -101,7 +101,6 @@ describe('FileProcessor', () => {
     processor = new FileProcessor({
       modelManager: mockModelManager,
       databaseManager: mockDatabaseManager,
-      cacheManager: {},
     });
   });
 

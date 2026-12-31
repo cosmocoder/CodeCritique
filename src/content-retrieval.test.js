@@ -16,10 +16,6 @@ vi.mock('./embeddings/database.js', () => ({
   },
 }));
 
-vi.mock('./embeddings/cache-manager.js', () => ({
-  CacheManager: class {},
-}));
-
 vi.mock('./utils/context-inference.js', () => ({
   inferContextFromDocumentContent: vi.fn().mockResolvedValue({
     area: 'Frontend',

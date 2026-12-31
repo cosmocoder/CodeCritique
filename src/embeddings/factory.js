@@ -77,7 +77,6 @@ class EmbeddingsSystem {
       new FileProcessor({
         modelManager: this.modelManager,
         databaseManager: this.databaseManager,
-        cacheManager: this.cacheManager,
       });
 
     this.contentRetriever =
@@ -85,7 +84,6 @@ class EmbeddingsSystem {
       new ContentRetriever({
         modelManager: this.modelManager,
         database: this.databaseManager,
-        cacheManager: this.cacheManager,
       });
 
     this.customDocumentProcessor =

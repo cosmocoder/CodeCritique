@@ -14,7 +14,6 @@
 import fs from 'fs';
 import path from 'path';
 import chalk from 'chalk';
-import { CacheManager } from './embeddings/cache-manager.js';
 import { TABLE_NAMES } from './embeddings/constants.js';
 import { DatabaseManager } from './embeddings/database.js';
 import { EmbeddingError } from './embeddings/errors.js';
@@ -38,7 +37,6 @@ export class ContentRetriever {
   constructor(options = {}) {
     this.modelManager = options.modelManager || new ModelManager();
     this.database = options.database || new DatabaseManager();
-    this.cacheManager = options.cacheManager || new CacheManager();
 
     // Initialize caches for performance optimization
     this.h1EmbeddingCache = new Map();
