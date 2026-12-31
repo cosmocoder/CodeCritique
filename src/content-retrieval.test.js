@@ -687,6 +687,34 @@ describe('ContentRetriever', () => {
       expect(Array.isArray(results)).toBe(true);
     });
 
+    it('should apply boosts and penalties to scores and keep input order for ties', async () => {
+      isGenericDocMock.mockReturnValue(false);
+      const contexts = {
+        'docs/mismatch.md': { area: 'Backend', dominantTech: ['Node.js'], isGeneralPurposeReadmeStyle: true },
+        'docs/first.md': { area: 'Unknown', dominantTech: [], isGeneralPurposeReadmeStyle: false },
+        'docs/second.md': { area: 'Unknown', dominantTech: [], isGeneralPurposeReadmeStyle: false },
+        'docs/match.md': { area: 'Frontend', dominantTech: ['react'], isGeneralPurposeReadmeStyle: false },
+      };
+      inferContextMock.mockImplementation(async (docPath) => contexts[docPath]);
+      mockModelManager.calculateEmbeddingBatch.mockResolvedValue([createMockEmbedding()]);
+      mockTable.toArray.mockResolvedValue(
+        Object.keys(contexts).map((docPath) => createMockDocResult({ original_document_path: docPath, _distance: 0.2 }))
+      );
+
+      const results = await retriever.findRelevantDocs('query', {
+        useReranking: true,
+        queryContextForReranking: { area: 'Frontend', dominantTech: ['React'] },
+        precomputedQueryEmbedding: createMockEmbedding(),
+        similarityThreshold: 0,
+      });
+
+      expect(results.map((r) => r.path)).toEqual(['docs/match.md', 'docs/first.md', 'docs/second.md', 'docs/mismatch.md']);
+      const [match, first, second, mismatch] = results.map((r) => r.similarity);
+      expect(second).toBe(first);
+      expect(match - first).toBeCloseTo(0.6);
+      expect(first - mismatch).toBeCloseTo(0.2);
+    });
+
     it('should use cached document context promise', async () => {
       isGenericDocMock.mockReturnValue(false);
       inferContextMock.mockResolvedValue({ area: 'Frontend', dominantTech: ['React'], isGeneralPurposeReadmeStyle: false });

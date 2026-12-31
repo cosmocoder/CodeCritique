@@ -343,8 +343,7 @@ export class ContentRetriever {
           }
         }
 
-        // OPTIMIZATION 3: Enhanced parallelize main reranking calculations with memory monitoring
-        const rerankingPromises = finalResults.map(async (result) => {
+        for (const result of finalResults) {
           let chunkInitialScore = result.similarity * WEIGHT_INITIAL_SIM;
           let contextMatchBonus = 0;
           let h1RelevanceBonus = 0;
@@ -403,12 +402,7 @@ export class ContentRetriever {
           const finalScore = chunkInitialScore + contextMatchBonus + h1RelevanceBonus + pathSimilarityScore + genericDocPenalty;
           result.similarity = Math.max(0, Math.min(1, finalScore));
           result.reranked = true;
-
-          return result;
-        });
-
-        // Wait for all reranking calculations to complete
-        await Promise.all(rerankingPromises);
+        }
 
         // Log debug info for first few results
         for (let i = 0; i < Math.min(5, finalResults.length); i++) {
