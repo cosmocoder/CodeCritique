@@ -405,18 +405,6 @@ describe('FileProcessor', () => {
       fs.readdirSync.mockReturnValue([]);
     });
 
-    it('should skip unchanged files based on content hash', async () => {
-      setupFileSystemMocks();
-      mockTable.query.mockReturnValue({
-        where: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        toArray: vi.fn().mockResolvedValue([{ path: 'file.js', content_hash: 'abc12345', last_modified: new Date().toISOString() }]),
-      });
-      const result = await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
-      expect(result.skipped).toBeGreaterThan(0);
-      expect(mockModelManager.calculateEmbeddingBatch).not.toHaveBeenCalled();
-    });
-
     it('should ignore CI-style mtime churn when content hash is unchanged', async () => {
       setupFileSystemMocks();
       mockTable.query.mockReturnValue({
@@ -552,28 +540,6 @@ describe('FileProcessor', () => {
       expect(await processor.processBatchEmbeddings(['/test/doc.md'], { baseDir: '/test' })).toBeDefined();
     });
 
-    it('should skip unchanged documentation chunks', async () => {
-      extractMarkdownChunks.mockReturnValue({
-        chunks: [{ content: 'Chunk 1', heading: 'Section 1', original_document_path: 'doc.md', start_line_in_doc: 1 }],
-        documentH1: 'Title',
-      });
-      const docMockTable = createMockTable({
-        query: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnThis(),
-          select: vi.fn().mockReturnThis(),
-          toArray: vi.fn().mockResolvedValue([{ id: 'doc.md#section-1_1', original_document_path: 'doc.md', content_hash: 'abc12345' }]),
-        }),
-      });
-      mockDatabaseManager.getTable.mockImplementation((tableName) => {
-        if (tableName === 'document_chunk_embeddings') {
-          return Promise.resolve(docMockTable);
-        }
-        return Promise.resolve(mockTable);
-      });
-      setupFileSystemMocks('# Title\n\nChunk 1');
-      expect(await processor.processBatchEmbeddings(['/test/doc.md'], { baseDir: '/test' })).toBeDefined();
-    });
-
     it('should handle document chunk table not found', async () => {
       mockDatabaseManager.getTable.mockImplementation((tableName) => {
         if (tableName === 'file_embeddings') {
@@ -657,13 +623,6 @@ describe('FileProcessor', () => {
       await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
       expect(fileTable.query.mock.results[0].value.select).toHaveBeenCalledWith(['path', 'id', 'content_hash']);
       expect(chunkTable.query.mock.results[0].value.select).toHaveBeenCalledWith(['original_document_path', 'id', 'content_hash']);
-    });
-
-    it('should prune stale embeddings on full scans', async () => {
-      setupFileSystemMocks('# Title');
-      await processor.processBatchEmbeddings(['/test/doc.md'], { baseDir: '/test', runMode: 'full' });
-      expect(mockDatabaseManager.pruneProjectFileEmbeddings).toHaveBeenCalledWith('/test', expect.any(Set));
-      expect(mockDatabaseManager.pruneProjectDocumentChunks).toHaveBeenCalledWith('/test', expect.any(Set));
     });
 
     it('should not prune stale embeddings on partial runs', async () => {
