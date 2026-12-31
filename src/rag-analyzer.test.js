@@ -642,11 +642,12 @@ describe('rag-analyzer', () => {
         'file-specific issues',
         { fileSpecificIssues: { 'file.js': [{ type: 'bug', severity: 'medium', description: 'Issue', lineNumbers: [5] }] } },
       ],
-      ['recommendations', { recommendations: ['Add tests', 'Update docs', 'Refactor'] }],
-    ])('should handle holistic review with %s', async (_, responseOverrides) => {
+      ['recommendations', { recommendations: [{ category: 'testing', suggestion: 'Add tests' }] }],
+    ])('should return %s from a holistic review', async (_, responseOverrides) => {
       llm.sendPromptToClaude.mockResolvedValue(createMockHolisticReviewResponse(responseOverrides));
       const result = await runAnalysis('PR_HOLISTIC_REVIEW', setupHolisticReviewOptions());
       expect(result.success).toBe(true);
+      expect(result.results).toMatchObject(responseOverrides);
     });
 
     it('should filter low severity cross-file issues', async () => {

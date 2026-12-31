@@ -10,7 +10,7 @@
  * @typedef {import('../embeddings/types.js').DocumentChunk} DocumentChunk
  * @typedef {import('@lancedb/lancedb').Table} LanceDBTable
  * @typedef {import('../utils/review-results.js').ReviewIssue} ReviewIssue
- * @typedef {import('../utils/review-results.js').HolisticFindings} HolisticFindings
+ * @typedef {import('../utils/review-results.js').ReviewResponse} ReviewResponse
  */
 
 // ============================================================================
@@ -160,7 +160,7 @@ export function createMockReviewResponse(issues = [], summary = 'Review complete
 
 /**
  * Creates a holistic PR review response
- * @param {HolisticFindings & { fileSpecificIssues?: Record<string, ReviewIssue[]> }} options - Response options
+ * @param {Omit<ReviewResponse, 'issues'>} options - Response options
  * @returns {LLMResponse} Mock holistic review response
  */
 export function createMockHolisticReviewResponse(options = {}) {

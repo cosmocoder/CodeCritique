@@ -42,8 +42,8 @@
 
 /**
  * @typedef {Object} Recommendation
- * @property {string} [category]
- * @property {string} [suggestion]
+ * @property {string} category
+ * @property {string} suggestion
  * @property {string} [priority]
  * @property {string} [impact]
  */
@@ -54,6 +54,16 @@
  * @property {string} [overallSummary] - Used in preference to `summary`
  * @property {RawPRLevelIssue[]} [crossFileIssues]
  * @property {Array<string|Recommendation>} [recommendations]
+ */
+
+/**
+ * Structured model output for a file review or a holistic review.
+ *
+ * @typedef {Omit<HolisticFindings, 'recommendations'> & {
+ *   issues?: ReviewIssue[],
+ *   fileSpecificIssues?: Record<string, ReviewIssue[]>,
+ *   recommendations?: Recommendation[]
+ * }} ReviewResponse
  */
 
 /**
