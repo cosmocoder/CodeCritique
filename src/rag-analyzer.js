@@ -873,6 +873,32 @@ async function sendPromptToLLM(promptConfig, llmOptions) {
       throw new Error('LLM module does not contain required function: sendPromptToClaude');
     }
 
+    const fileIssueSchema = {
+      type: 'object',
+      properties: {
+        type: { type: 'string' },
+        severity: { type: 'string' },
+        description: { type: 'string' },
+        lineNumbers: {
+          type: 'array',
+          items: { type: 'number' },
+        },
+        suggestion: { type: 'string' },
+        codeSuggestion: {
+          type: 'object',
+          properties: {
+            startLine: { type: 'number' },
+            endLine: { type: 'number' },
+            oldCode: { type: 'string' },
+            newCode: { type: 'string' },
+          },
+          required: ['startLine', 'oldCode', 'newCode'],
+        },
+        category: { type: 'string' },
+      },
+      required: ['type', 'severity', 'description', 'lineNumbers'],
+    };
+
     // Define schema for code review responses
     const codeReviewSchema = {
       type: 'object',
@@ -881,31 +907,7 @@ async function sendPromptToLLM(promptConfig, llmOptions) {
         summary: { type: 'string' },
         issues: {
           type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              type: { type: 'string' },
-              severity: { type: 'string' },
-              description: { type: 'string' },
-              lineNumbers: {
-                type: 'array',
-                items: { type: 'number' },
-              },
-              suggestion: { type: 'string' },
-              codeSuggestion: {
-                type: 'object',
-                properties: {
-                  startLine: { type: 'number' },
-                  endLine: { type: 'number' },
-                  oldCode: { type: 'string' },
-                  newCode: { type: 'string' },
-                },
-                required: ['startLine', 'oldCode', 'newCode'],
-              },
-              category: { type: 'string' },
-            },
-            required: ['type', 'severity', 'description', 'lineNumbers'],
-          },
+          items: fileIssueSchema,
         },
         crossFileIssues: {
           type: 'array',
@@ -929,31 +931,7 @@ async function sendPromptToLLM(promptConfig, llmOptions) {
           type: 'object',
           additionalProperties: {
             type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                severity: { type: 'string' },
-                description: { type: 'string' },
-                lineNumbers: {
-                  type: 'array',
-                  items: { type: 'number' },
-                },
-                suggestion: { type: 'string' },
-                codeSuggestion: {
-                  type: 'object',
-                  properties: {
-                    startLine: { type: 'number' },
-                    endLine: { type: 'number' },
-                    oldCode: { type: 'string' },
-                    newCode: { type: 'string' },
-                  },
-                  required: ['startLine', 'oldCode', 'newCode'],
-                },
-                category: { type: 'string' },
-              },
-              required: ['type', 'severity', 'description', 'lineNumbers'],
-            },
+            items: fileIssueSchema,
           },
         },
         recommendations: {
