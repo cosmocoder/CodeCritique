@@ -26,7 +26,7 @@ import chalk from 'chalk';
 import { getTableSchema, schemaHasField } from '../utils/lancedb.js';
 import { debug, verboseLog } from '../utils/logging.js';
 import { isPathWithinProject } from '../utils/path-utils.js';
-import { buildIdInFilter, escapeSqlString } from '../utils/string-utils.js';
+import { buildProjectIdFilter, escapeSqlString } from '../utils/string-utils.js';
 import { EMBEDDING_DIMENSIONS, TABLE_NAMES } from './constants.js';
 import { LANCEDB_PATH } from './constants.js';
 import { createDatabaseError, ERROR_CODES } from './errors.js';
@@ -42,20 +42,25 @@ const PR_COMMENTS_TABLE = TABLE_NAMES.PR_COMMENTS;
 const PROJECT_SUMMARIES_TABLE = TABLE_NAMES.PROJECT_SUMMARIES;
 const DELETE_BATCH_SIZE = 100;
 
-async function deleteRecordsById(table, records, warningMessage) {
+async function deleteRecordsById(table, projectPath, records, warningMessage) {
   let deletedCount = 0;
 
   for (let start = 0; start < records.length; start += DELETE_BATCH_SIZE) {
     const batch = records.slice(start, start + DELETE_BATCH_SIZE);
 
     try {
-      await table.delete(buildIdInFilter(batch.map((record) => record.id)));
+      await table.delete(
+        buildProjectIdFilter(
+          projectPath,
+          batch.map((record) => record.id)
+        )
+      );
       deletedCount += batch.length;
     }
     catch {
       for (const record of batch) {
         try {
-          await table.delete(`id = '${escapeSqlString(record.id)}'`);
+          await table.delete(buildProjectIdFilter(projectPath, [record.id]));
           deletedCount++;
         }
         catch (deleteError) {
@@ -666,6 +671,7 @@ export class DatabaseManager {
 
     return await deleteRecordsById(
       table,
+      resolvedProjectPath,
       recordsToDelete,
       (record, deleteError) => `Warning: Could not prune file embedding ${record.id}: ${deleteError.message}`
     );
@@ -696,6 +702,7 @@ export class DatabaseManager {
 
     return deleteRecordsById(
       table,
+      resolvedProjectPath,
       recordsToDelete,
       (record, deleteError) => `Warning: Could not prune document chunk ${record.id}: ${deleteError.message}`
     );
@@ -894,7 +901,7 @@ export class DatabaseManager {
       let deletedCount = 0;
       for (const record of projectRecords) {
         try {
-          await table.delete(`id = '${escapeSqlString(record.id)}'`);
+          await table.delete(buildProjectIdFilter(resolvedProjectPath, [record.id]));
           deletedCount++;
         }
         catch (deleteError) {

@@ -67,11 +67,13 @@ export function escapeSqlString(value) {
 }
 
 /**
- * Build a SQL `id IN (...)` filter from a list of record ids, escaping each value.
+ * Build a SQL filter for record ids within one project, escaping each value.
+ * Ids contain project-relative paths, so different projects can have the same id.
  *
+ * @param {string} projectPath - Project path stored in the records
  * @param {string[]} ids - Record ids to include in the filter
- * @returns {string} SQL predicate of the form `id IN ('a', 'b', ...)`
+ * @returns {string} SQL predicate of the form `project_path = '/p' AND id IN ('a', 'b', ...)`
  */
-export function buildIdInFilter(ids) {
-  return `id IN (${ids.map((id) => `'${escapeSqlString(id)}'`).join(', ')})`;
+export function buildProjectIdFilter(projectPath, ids) {
+  return `project_path = '${escapeSqlString(projectPath)}' AND id IN (${ids.map((id) => `'${escapeSqlString(id)}'`).join(', ')})`;
 }

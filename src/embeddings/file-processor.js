@@ -21,7 +21,7 @@ import { isDocumentationFile, shouldProcessFile as utilsShouldProcessFile, batch
 import { detectLanguageFromExtension } from '../utils/language-detection.js';
 import { debug, verboseLog } from '../utils/logging.js';
 import { extractMarkdownChunks } from '../utils/markdown.js';
-import { buildIdInFilter, escapeSqlString, slugify } from '../utils/string-utils.js';
+import { buildProjectIdFilter, escapeSqlString, slugify } from '../utils/string-utils.js';
 import { TABLE_NAMES, LANCEDB_DIR_NAME, FASTEMBED_CACHE_DIR_NAME } from './constants.js';
 import { createFileProcessingError } from './errors.js';
 
@@ -48,12 +48,17 @@ function buildExistingDocumentSignature(chunks) {
     .join('|');
 }
 
-async function deleteFileEmbeddingRecords(table, records) {
+async function deleteFileEmbeddingRecords(table, projectPath, records) {
   for (let start = 0; start < records.length; start += DELETE_BATCH_SIZE) {
     const batch = records.slice(start, start + DELETE_BATCH_SIZE);
 
     try {
-      await table.delete(buildIdInFilter(batch.map((record) => record.id)));
+      await table.delete(
+        buildProjectIdFilter(
+          projectPath,
+          batch.map((record) => record.id)
+        )
+      );
       batch.forEach((record) => {
         debug(`Deleted old version: ${record.path} (old hash: ${record.content_hash})`);
       });
@@ -61,7 +66,7 @@ async function deleteFileEmbeddingRecords(table, records) {
     catch {
       for (const record of batch) {
         try {
-          await table.delete(`id = '${escapeSqlString(record.id)}'`);
+          await table.delete(buildProjectIdFilter(projectPath, [record.id]));
           debug(`Deleted old version: ${record.path} (old hash: ${record.content_hash})`);
         }
         catch (deleteError) {
@@ -256,7 +261,7 @@ export class FileProcessor {
 
       for (const existingRecord of existingStructureRecords) {
         try {
-          await table.delete(`id = '${escapeSqlString(existingRecord.id)}'`);
+          await table.delete(buildProjectIdFilter(resolvedRootDir, [existingRecord.id]));
           debug(`[generateDirEmb] Deleted stale project structure embedding: ${existingRecord.id}`);
         }
         catch (error) {
@@ -615,7 +620,7 @@ export class FileProcessor {
       }
 
       if (recordsToDelete.size > 0) {
-        await deleteFileEmbeddingRecords(sharedState.fileTable, Array.from(recordsToDelete.values()));
+        await deleteFileEmbeddingRecords(sharedState.fileTable, sharedState.baseDir, Array.from(recordsToDelete.values()));
       }
 
       if (filesToActuallyProcess.length === 0) {
