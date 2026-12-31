@@ -408,7 +408,6 @@ export class ContentRetriever {
           debug(`[SophisticatedRerank] ${result.path?.substring(0, 30)}... Final=${result.similarity.toFixed(4)}`);
         }
 
-        finalResults.sort((a, b) => b.similarity - a.similarity);
         debug('Sophisticated contextual reranking of documentation complete.');
       }
 

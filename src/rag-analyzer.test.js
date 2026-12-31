@@ -395,6 +395,33 @@ describe('rag-analyzer', () => {
 
       expect(context.guidelines.map((g) => g.content)).toEqual(['z1', 'a1']);
     });
+
+    it('should rank documents by all of their chunks', async () => {
+      const frontend = { area: 'Frontend', dominantTech: ['React'] };
+      const chunk = (path, content, similarity) => ({
+        type: 'documentation-chunk',
+        path,
+        content,
+        similarity,
+        document_title: 'Guide',
+      });
+      const chunks = [
+        chunk('/docs/e.md', 'e1', 0.5),
+        chunk('/docs/a.md', 'a1', 0.9),
+        chunk('/docs/b.md', 'b1', 0.85),
+        chunk('/docs/c.md', 'c1', 0.8),
+        chunk('/docs/d.md', 'd1', 0.6),
+        chunk('/docs/e.md', 'e2', 0.95),
+      ];
+      for (let i = 0; i < 5; i++) {
+        inferContextFromDocumentContent.mockReturnValueOnce(frontend);
+      }
+      mockEmbeddingsSystem.findRelevantDocs.mockResolvedValue(chunks);
+
+      const context = await gatherUnifiedContextForPR([createMockPRFile()]);
+
+      expect(context.guidelines.map((g) => g.content)).toEqual(['e2', 'a1', 'b1', 'c1']);
+    });
   });
 
   // ==========================================================================
