@@ -11,6 +11,7 @@
     "lib": ["esnext"],
     "types": ["node"]
   },
+  "files": ["src/test-utils/review-response.type-check.js"],
   "include": ["src/**/*.js"],
   "exclude": ["src/**/*.test.js", "src/setupTests.js", "src/test-utils"]
 }

@@ -95,6 +95,9 @@
     }
   },
   "knip": {
+    "entry": [
+      "src/test-utils/review-response.type-check.js"
+    ],
     "ignoreDependencies": [
       "@semantic-release/.+"
     ]

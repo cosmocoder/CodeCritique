@@ -202,6 +202,31 @@ describe('rag-analyzer', () => {
 
       await runAnalysis('/test/file.js');
 
+      const fileIssue = {
+        type: 'object',
+        properties: {
+          type: { type: 'string' },
+          severity: { type: 'string' },
+          description: { type: 'string' },
+          lineNumbers: {
+            type: 'array',
+            items: { type: 'number' },
+          },
+          suggestion: { type: 'string' },
+          codeSuggestion: {
+            type: 'object',
+            properties: {
+              startLine: { type: 'number' },
+              endLine: { type: 'number' },
+              oldCode: { type: 'string' },
+              newCode: { type: 'string' },
+            },
+            required: ['startLine', 'oldCode', 'newCode'],
+          },
+          category: { type: 'string' },
+        },
+        required: ['type', 'severity', 'description', 'lineNumbers'],
+      };
       const expectedSchema = {
         type: 'object',
         additionalProperties: false,
@@ -209,31 +234,7 @@ describe('rag-analyzer', () => {
           summary: { type: 'string' },
           issues: {
             type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                severity: { type: 'string' },
-                description: { type: 'string' },
-                lineNumbers: {
-                  type: 'array',
-                  items: { type: 'number' },
-                },
-                suggestion: { type: 'string' },
-                codeSuggestion: {
-                  type: 'object',
-                  properties: {
-                    startLine: { type: 'number' },
-                    endLine: { type: 'number' },
-                    oldCode: { type: 'string' },
-                    newCode: { type: 'string' },
-                  },
-                  required: ['startLine', 'oldCode', 'newCode'],
-                },
-                category: { type: 'string' },
-              },
-              required: ['type', 'severity', 'description', 'lineNumbers'],
-            },
+            items: fileIssue,
           },
           crossFileIssues: {
             type: 'array',
@@ -257,31 +258,7 @@ describe('rag-analyzer', () => {
             type: 'object',
             additionalProperties: {
               type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  type: { type: 'string' },
-                  severity: { type: 'string' },
-                  description: { type: 'string' },
-                  lineNumbers: {
-                    type: 'array',
-                    items: { type: 'number' },
-                  },
-                  suggestion: { type: 'string' },
-                  codeSuggestion: {
-                    type: 'object',
-                    properties: {
-                      startLine: { type: 'number' },
-                      endLine: { type: 'number' },
-                      oldCode: { type: 'string' },
-                      newCode: { type: 'string' },
-                    },
-                    required: ['startLine', 'oldCode', 'newCode'],
-                  },
-                  category: { type: 'string' },
-                },
-                required: ['type', 'severity', 'description', 'lineNumbers'],
-              },
+              items: fileIssue,
             },
           },
           recommendations: {
