@@ -10,6 +10,7 @@ import {
   createMockPRComment,
   createMockLongCode,
 } from './test-utils/fixtures.js';
+import { inferContextFromDocumentContent } from './utils/context-inference.js';
 import { shouldProcessFile, isTestFile } from './utils/file-validation.js';
 
 // Create hoisted mock for embeddings system (inline since can't use imported functions)
@@ -375,6 +376,24 @@ describe('rag-analyzer', () => {
       expect(result.context.codeExamples).toBeGreaterThan(0);
       expect(result.context.guidelines).toBeGreaterThanOrEqual(0);
       expect(result.context.prComments).toBe(0);
+    });
+  });
+
+  describe('guideline chunk grouping', () => {
+    it('should keep first-seen document order and chunk order within a document', async () => {
+      const frontend = { area: 'Frontend', dominantTech: ['React'] };
+      inferContextFromDocumentContent.mockReturnValueOnce(frontend).mockReturnValueOnce(frontend);
+      const chunk = (path, content) => ({ type: 'documentation-chunk', path, content, similarity: 0.9, document_title: 'Guide' });
+      mockEmbeddingsSystem.findRelevantDocs.mockResolvedValue([
+        chunk('/docs/z.md', 'z1'),
+        chunk('/docs/a.md', 'a1'),
+        chunk('/docs/z.md', 'z2'),
+        chunk('/docs/a.md', 'a2'),
+      ]);
+
+      const context = await gatherUnifiedContextForPR([createMockPRFile()]);
+
+      expect(context.guidelines.map((g) => g.content)).toEqual(['z1', 'a1']);
     });
   });
 
