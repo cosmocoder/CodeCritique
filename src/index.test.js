@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import chalk from 'chalk';
 import { program } from 'commander';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { afterAll, expect, it, onTestFinished, vi } from 'vitest';
 
 const { originalArgv, originalListeners, reviewFile } = vi.hoisted(() => {
   const originalArgv = process.argv;
@@ -37,18 +37,19 @@ vi.mock('./rag-review.js', () => ({
 
 import './index.js';
 
+afterAll(() => {
+  process.argv = originalArgv;
+  for (const [event, listeners] of Object.entries(originalListeners)) {
+    process
+      .listeners(event)
+      .filter((listener) => !listeners.includes(listener))
+      .forEach((listener) => process.removeListener(event, listener));
+  }
+});
+
 it('parses integer options and renders incomplete results in every output format', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'codecritique-output-'));
-  onTestFinished(async () => {
-    process.argv = originalArgv;
-    for (const [event, listeners] of Object.entries(originalListeners)) {
-      process
-        .listeners(event)
-        .filter((listener) => !listeners.includes(listener))
-        .forEach((listener) => process.removeListener(event, listener));
-    }
-    await rm(directory, { recursive: true, force: true });
-  });
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
   // Mock history is cleared before the test, so the import-time run is not observable here.
   await program.parseAsync(process.argv);
   await vi.waitFor(() => expect(reviewFile).toHaveBeenCalled());
