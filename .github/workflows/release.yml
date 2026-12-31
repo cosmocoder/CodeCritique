@@ -59,6 +59,7 @@ jobs:
         command:
           - npm run lint:ci
           - npm run prettier:ci
+          - npm run test:types
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7

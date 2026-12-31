@@ -401,7 +401,10 @@ npm run lint          # Run ESLint
 npm run lint:fix      # Fix linting issues
 npm run prettier      # Format with Prettier
 npm run prettier:ci   # Check formatting (CI mode)
+npm run test:types    # Type check opted-in files
 ```
+
+The type check covers only files that opt in with `// @ts-check` on the first line.
 
 ### Running the Tool
 

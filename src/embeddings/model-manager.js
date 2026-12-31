@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Model Manager Module
  *
@@ -14,8 +15,17 @@
  */
 /**
  * @typedef {import('./types.js').EmbeddingVector} EmbeddingVector
- * @typedef {import('./types.js').QueryEmbeddingOptions} QueryEmbeddingOptions
- * @typedef {import('./types.js').BatchProcessingOptions} BatchProcessingOptions
+ * @typedef {import('./cache-manager.js').CacheManager} CacheManager
+ * @typedef {import('fastembed').FlagEmbedding} FlagEmbedding
+ */
+
+/**
+ * @typedef {Object} ModelManagerOptions
+ * @property {number} [embeddingDimensions] - Expected embedding length
+ * @property {string} [modelNameString] - Model name for log output
+ * @property {number} [maxRetries] - Maximum initialization attempts, at least 1
+ * @property {string} [cacheDir] - FastEmbed cache directory
+ * @property {CacheManager|null} [cacheManager] - Embedding cache
  */
 
 import fs from 'node:fs';
@@ -31,6 +41,7 @@ import { loadFastEmbed } from './fastembed-loader.js';
 // ============================================================================
 
 export class ModelManager {
+  /** @param {ModelManagerOptions} [options] */
   constructor(options = {}) {
     this.embeddingDimensions = options.embeddingDimensions || EMBEDDING_DIMENSIONS;
     this.modelNameString = options.modelNameString || MODEL_NAME_STRING;
@@ -39,8 +50,10 @@ export class ModelManager {
     this.cacheManager = options.cacheManager || null;
 
     // Model state
+    /** @type {FlagEmbedding|null} */
     this.embeddingModel = null;
     this.modelInitialized = false;
+    /** @type {Promise<FlagEmbedding>|null} */
     this.modelInitializationPromise = null;
     this.cleaningUp = false;
 
@@ -53,7 +66,7 @@ export class ModelManager {
 
   /**
    * Initialize the FastEmbed model instance
-   * @returns {Promise<import('fastembed').FlagEmbedding>} Initialized model instance
+   * @returns {Promise<FlagEmbedding>} Initialized model instance
    */
   async initialize() {
     // If model is already initialized, return it immediately
@@ -98,7 +111,7 @@ export class ModelManager {
             }
             break; // Exit loop on success
           }
-          catch (initError) {
+          catch (/** @type {any} */ initError) {
             retries++;
             console.error(chalk.yellow(`Model initialization attempt ${retries}/${this.maxRetries} failed: ${initError.message}`));
             if (retries >= this.maxRetries) {
@@ -114,9 +127,9 @@ export class ModelManager {
 
         // Clear the initialization promise since we're done
         this.modelInitializationPromise = null;
-        return this.embeddingModel;
+        return /** @type {FlagEmbedding} */ (this.embeddingModel);
       }
-      catch (err) {
+      catch (/** @type {any} */ err) {
         // Clear the initialization promise on error
         this.modelInitializationPromise = null;
         console.error(chalk.red(`Fatal: Failed to initialize fastembed model: ${err.message}`), err);
@@ -190,7 +203,7 @@ export class ModelManager {
 
       return embedding;
     }
-    catch (error) {
+    catch (/** @type {any} */ error) {
       console.error(chalk.red(`Error calculating embedding: ${error.message}`), error);
       throw createEmbeddingGenerationError(`Failed to calculate embedding: ${error.message}`, error, { text: text.substring(0, 100) });
     }
@@ -199,7 +212,6 @@ export class ModelManager {
   /**
    * Calculate embeddings for a batch of texts using fastembed
    * @param {string[]} texts - An array of texts to embed
-   * @param {BatchProcessingOptions} [options] - Batch processing options
    * @returns {Promise<Array<EmbeddingVector|null>>} A promise that resolves to an array of embedding vectors
    */
   async calculateEmbeddingBatch(texts) {
@@ -245,7 +257,7 @@ export class ModelManager {
       debug(`Batch embeddings generated successfully, count: ${embeddings.filter((e) => e !== null).length}`);
       return embeddings;
     }
-    catch (error) {
+    catch (/** @type {any} */ error) {
       console.error(chalk.red(`Error calculating batch embeddings: ${error.message}`), error);
       throw createEmbeddingGenerationError(`Failed to calculate batch embeddings: ${error.message}`, error, { textsCount: texts.length });
     }
@@ -254,7 +266,6 @@ export class ModelManager {
   /**
    * Calculate embedding for a query text using fastembed
    * @param {string} text - The query text to embed
-   * @param {QueryEmbeddingOptions} [options] - Query embedding options
    * @returns {Promise<EmbeddingVector|null>} The embedding vector or null on error
    */
   async calculateQueryEmbedding(text) {
@@ -298,7 +309,7 @@ export class ModelManager {
         return null;
       }
     }
-    catch (error) {
+    catch (/** @type {any} */ error) {
       console.error(chalk.red(`Error calculating query embedding: ${error.message}`), error);
       throw createEmbeddingGenerationError(`Failed to calculate query embedding: ${error.message}`, error, {
         text: text.substring(0, 100),
@@ -333,7 +344,7 @@ export class ModelManager {
 
       verboseLog({}, chalk.green('[ModelManager] Model resources cleaned up.'));
     }
-    catch (error) {
+    catch (/** @type {any} */ error) {
       console.error(chalk.red(`[ModelManager] Error during cleanup: ${error.message}`));
     }
     finally {

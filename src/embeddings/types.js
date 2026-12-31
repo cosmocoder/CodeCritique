@@ -7,11 +7,13 @@
  */
 
 /**
- * @typedef {Object} EmbeddingVector
- * @property {number[]} vector - The embedding vector array
- * @property {number} dimensions - Number of dimensions in the vector
- * @property {string} model - Model used to generate the embedding
- * @property {string} [id] - Optional identifier for the embedding
+ * @typedef {number[]} EmbeddingVector
+ */
+
+/**
+ * @typedef {Object} CustomDocument
+ * @property {string} title - Document title, or a source reference such as "instruction:./FILE.md"
+ * @property {string} content - Markdown or plain text content
  */
 
 /**
@@ -100,14 +102,6 @@
  * @property {boolean} skipExisting - Skip files that already exist
  * @property {Function} [progressCallback] - Progress callback function
  * @property {Function} [errorCallback] - Error callback function
- */
-
-/**
- * @typedef {Object} QueryEmbeddingOptions
- * @property {string} [context] - Additional context for the query
- * @property {string} [language] - Programming language hint
- * @property {boolean} [normalize] - Whether to normalize the embedding
- * @property {Object} [metadata] - Additional metadata
  */
 
 export {};
