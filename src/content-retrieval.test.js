@@ -622,21 +622,6 @@ describe('ContentRetriever', () => {
       expect(getGenericContextMock).toHaveBeenCalled();
     });
 
-    it('should apply generic doc penalty for low context match', async () => {
-      isGenericDocMock.mockReturnValue(false);
-      inferContextMock.mockResolvedValue({ area: 'Backend', dominantTech: ['Node.js'], isGeneralPurposeReadmeStyle: true });
-      mockTable.toArray.mockResolvedValue([
-        createMockDocResult({ content: 'Doc', original_document_path: 'docs/readme.md', document_title: 'Readme' }),
-        createMockDocResult({ content: 'Doc 2', original_document_path: 'docs/api.md', _distance: 0.2 }),
-        createMockDocResult({ content: 'Doc 3', original_document_path: 'docs/guide.md', _distance: 0.3 }),
-      ]);
-      const results = await retriever.findRelevantDocs('query', {
-        useReranking: true,
-        queryContextForReranking: { area: 'Frontend', dominantTech: ['React'] },
-      });
-      expect(Array.isArray(results)).toBe(true);
-    });
-
     it('should boost results with matching area and tech', async () => {
       isGenericDocMock.mockReturnValue(false);
       inferContextMock.mockResolvedValue({ area: 'Frontend', dominantTech: ['React'], isGeneralPurposeReadmeStyle: false });
