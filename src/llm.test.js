@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { sendPromptToClaude } from './llm.js';
 
 // Create hoisted mock for the Anthropic SDK
@@ -5,11 +6,16 @@ const mockMessagesCreate = vi.hoisted(() => vi.fn());
 const mockBatchesCreate = vi.hoisted(() => vi.fn());
 const mockBatchesRetrieve = vi.hoisted(() => vi.fn());
 const mockBatchesResults = vi.hoisted(() => vi.fn());
+const mockAnthropicConstructor = vi.hoisted(() => vi.fn());
 
 vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn() }));
 
 vi.mock('@anthropic-ai/sdk', () => ({
   Anthropic: class MockAnthropic {
+    constructor(options) {
+      mockAnthropicConstructor(options);
+    }
+
     messages = {
       create: mockMessagesCreate,
       batches: {
@@ -352,18 +358,6 @@ describe('sendPromptToClaude', () => {
   });
 
   describe('error handling', () => {
-    it('should throw error when API key is missing', async () => {
-      // Reset modules to clear cached anthropic client
-      vi.resetModules();
-      delete process.env.ANTHROPIC_API_KEY;
-
-      // Re-import the module after resetting (dynamic import needed to test module-level caching)
-      // eslint-disable-next-line no-restricted-syntax
-      const { sendPromptToClaude: freshSendPrompt } = await import('./llm.js');
-
-      await expect(freshSendPrompt('Test')).rejects.toThrow('ANTHROPIC_API_KEY is required');
-    });
-
     it('should propagate API errors', async () => {
       mockMessagesCreate.mockRejectedValue(new Error('Rate limit exceeded'));
 
@@ -497,5 +491,202 @@ describe('sendPromptToClaude', () => {
         })
       );
     });
+  });
+});
+
+describe('Workload Identity Federation', () => {
+  const federationEnv = {
+    ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_test',
+    ANTHROPIC_ORGANIZATION_ID: 'org-test',
+    ANTHROPIC_SERVICE_ACCOUNT_ID: 'svac_test',
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.actions.example.test/request?api-version=2.0',
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'actions-request-token',
+  };
+
+  async function sendWithFreshModule() {
+    vi.resetModules();
+    // eslint-disable-next-line no-restricted-syntax
+    const { sendPromptToClaude: freshSendPrompt } = await import('./llm.js');
+    return freshSendPrompt('Test');
+  }
+
+  beforeEach(() => {
+    mockConsoleSelective('log', 'error');
+    mockMessagesCreate.mockResolvedValue({
+      content: [{ type: 'text', text: 'Response' }],
+      model: 'claude-sonnet-5',
+      usage: {},
+    });
+    Object.assign(process.env, federationEnv);
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_BASE_URL;
+  });
+
+  afterEach(() => {
+    for (const key of [...Object.keys(federationEnv), 'ANTHROPIC_API_KEY', 'ANTHROPIC_WORKSPACE_ID', 'ANTHROPIC_BASE_URL']) {
+      delete process.env[key];
+    }
+    vi.unstubAllGlobals();
+  });
+
+  const STALLED = 'stalled';
+
+  // Each failure is a status code, an Error or STALLED, used one time in order. Later requests succeed.
+  function stubFetch({ oidcFailures = [], exchangeFailures = [] } = {}) {
+    let jwtCount = 0;
+    const respond = (failures, body, signal) => {
+      const failure = failures.shift();
+      if (failure === STALLED) {
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason));
+        });
+      }
+      if (failure instanceof Error) {
+        throw failure;
+      }
+      return failure ? new Response(null, { status: failure }) : Response.json(body);
+    };
+    const fetchMock = vi.fn(async (url, { signal }) => {
+      if (String(url).startsWith('https://token.actions.example.test/')) {
+        jwtCount += 1;
+        return respond(oidcFailures, { value: `github-jwt-${jwtCount}` }, signal);
+      }
+      return respond(exchangeFailures, { access_token: `sk-ant-oat01-${jwtCount}`, expires_in: 600, token_type: 'Bearer' }, signal);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  async function federatedCredentials() {
+    await sendWithFreshModule();
+    return mockAnthropicConstructor.mock.lastCall[0].credentials;
+  }
+
+  it('exchanges a new GitHub Actions OIDC token on every token exchange', async () => {
+    const fetchMock = stubFetch();
+
+    const credentials = await federatedCredentials();
+
+    await expect(credentials()).resolves.toMatchObject({ token: 'sk-ant-oat01-1' });
+    await expect(credentials()).resolves.toMatchObject({ token: 'sk-ant-oat01-2' });
+
+    const [oidcUrl, oidcInit] = fetchMock.mock.calls[0];
+    expect(oidcUrl.searchParams.get('audience')).toBe('https://api.anthropic.com');
+    expect(oidcUrl.searchParams.get('api-version')).toBe('2.0');
+    expect(oidcInit.headers.Authorization).toBe('Bearer actions-request-token');
+
+    const exchanges = fetchMock.mock.calls.filter(([url]) => String(url) === 'https://api.anthropic.com/v1/oauth/token');
+    expect(exchanges.map(([, init]) => JSON.parse(init.body))).toEqual([
+      expect.objectContaining({
+        assertion: 'github-jwt-1',
+        federation_rule_id: 'fdrl_test',
+        organization_id: 'org-test',
+        service_account_id: 'svac_test',
+      }),
+      expect.objectContaining({ assertion: 'github-jwt-2' }),
+    ]);
+  });
+
+  it('uses the API key when both an API key and federation are configured', async () => {
+    process.env.ANTHROPIC_API_KEY = 'test-api-key';
+
+    await sendWithFreshModule();
+
+    expect(mockAnthropicConstructor).toHaveBeenLastCalledWith({ apiKey: 'test-api-key' });
+  });
+
+  it('sends the workspace ID to the token endpoint at ANTHROPIC_BASE_URL', async () => {
+    process.env.ANTHROPIC_WORKSPACE_ID = 'wrkspc_test';
+    process.env.ANTHROPIC_BASE_URL = 'https://proxy.example.test/';
+    const fetchMock = stubFetch();
+
+    await (
+      await federatedCredentials()
+    )();
+
+    const [exchangeUrl, exchangeInit] = fetchMock.mock.calls[1];
+    expect(String(exchangeUrl)).toBe('https://proxy.example.test/v1/oauth/token');
+    expect(JSON.parse(exchangeInit.body)).toMatchObject({ workspace_id: 'wrkspc_test' });
+  });
+
+  it.each([
+    ['a GitHub server error', { oidcFailures: [500] }],
+    ['a GitHub rate limit', { oidcFailures: [429] }],
+    ['a token service error', { exchangeFailures: [500] }],
+    ['a dropped connection', { exchangeFailures: [new TypeError('fetch failed')] }],
+  ])('retries the sign-in with a new GitHub token after %s', async (_name, failures) => {
+    stubFetch(failures);
+
+    await expect((await federatedCredentials())()).resolves.toMatchObject({ token: 'sk-ant-oat01-2' });
+  });
+
+  it.each([
+    ['GitHub', { oidcFailures: [STALLED] }],
+    ['the token service', { exchangeFailures: [STALLED] }],
+  ])('retries the sign-in when %s stalls', async (_name, failures) => {
+    const realTimeout = AbortSignal.timeout;
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(1));
+    stubFetch(failures);
+
+    try {
+      await expect((await federatedCredentials())()).resolves.toMatchObject({ token: 'sk-ant-oat01-2' });
+    }
+    finally {
+      timeoutSpy.mockRestore();
+    }
+  });
+
+  it('stops after three failed sign-in attempts', async () => {
+    const fetchMock = stubFetch({ oidcFailures: [500, 500, 500] });
+
+    await expect((await federatedCredentials())()).rejects.toThrow('GitHub Actions OIDC token request failed with status 500');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['GitHub', { oidcFailures: [403] }, 'GitHub Actions OIDC token request failed with status 403'],
+    ['the token service', { exchangeFailures: [401] }, 'Token exchange failed with status 401'],
+  ])('does not retry a sign-in that %s rejects', async (_name, failures, message) => {
+    stubFetch(failures);
+
+    await expect((await federatedCredentials())()).rejects.toThrow(message);
+  });
+
+  it.each(['pr-review', 'generate-embeddings'])('signs in with the environment that the %s action passes to the CLI', async (action) => {
+    const inputs = {
+      'anthropic-federation-rule-id': 'fdrl_input',
+      'anthropic-organization-id': 'org-input',
+      'anthropic-service-account-id': 'svac_input',
+      'anthropic-workspace-id': 'wrkspc_input',
+    };
+    const actionYaml = await readFile(new URL(`../.github/actions/${action}/action.yml`, import.meta.url), 'utf8');
+    const cliStep = actionYaml.split(/^ {4}- /m).find((step) => step.includes('node src/index.js'));
+    for (const [, name, input] of cliStep.matchAll(/^ +(ANTHROPIC_\w+): \$\{\{ inputs\.([\w-]+) \}\}$/gm)) {
+      process.env[name] = inputs[input] ?? '';
+    }
+    const fetchMock = stubFetch();
+
+    await (
+      await federatedCredentials()
+    )();
+
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+      federation_rule_id: 'fdrl_input',
+      organization_id: 'org-input',
+      service_account_id: 'svac_input',
+      workspace_id: 'wrkspc_input',
+    });
+  });
+
+  it.each(['ANTHROPIC_FEDERATION_RULE_ID', 'ACTIONS_ID_TOKEN_REQUEST_URL'])('does not use federation without %s', async (missing) => {
+    delete process.env[missing];
+
+    await expect(sendWithFreshModule()).rejects.toThrow('No Anthropic credentials found');
+  });
+
+  it.each(['ANTHROPIC_ORGANIZATION_ID', 'ANTHROPIC_SERVICE_ACCOUNT_ID'])('rejects federation without %s', async (missing) => {
+    delete process.env[missing];
+
+    await expect(sendWithFreshModule()).rejects.toThrow('requires ANTHROPIC_ORGANIZATION_ID and ANTHROPIC_SERVICE_ACCOUNT_ID');
   });
 });

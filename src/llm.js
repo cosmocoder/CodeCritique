@@ -14,6 +14,7 @@
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { Anthropic } from '@anthropic-ai/sdk';
+import { oidcFederationProvider } from '@anthropic-ai/sdk/lib/credentials/oidc-federation';
 import chalk from 'chalk';
 import dotenv from 'dotenv';
 import { verboseLog } from './utils/logging.js';
@@ -25,8 +26,64 @@ if (process.env.CODECRITIQUE_SKIP_DOTENV !== '1') {
 
 let anthropic = null;
 
+const FEDERATION_AUDIENCE = 'https://api.anthropic.com';
+const MAX_SIGN_IN_ATTEMPTS = 3;
+const SIGN_IN_TIMEOUT_MS = 10000;
+
+// The SDK request timeout does not cover the sign-in, so a stalled request would block every review call.
+const signInFetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS) });
+
+// A GitHub OIDC token can be exchanged only once, so every exchange requests a new one.
+async function fetchGitHubActionsIdToken() {
+  const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+  url.searchParams.set('audience', FEDERATION_AUDIENCE);
+  const response = await signInFetch(url, {
+    headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+  });
+  if (!response.ok) {
+    throw Object.assign(new Error(`GitHub Actions OIDC token request failed with status ${response.status}`), {
+      statusCode: response.status,
+    });
+  }
+  return (await response.json()).value;
+}
+
+// The SDK retries API calls but not the sign-in. Retry the whole exchange, because each attempt needs a new GitHub token.
+async function signInWithRetry(signIn) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await signIn();
+    }
+    catch (error) {
+      const isRejected = error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 429;
+      if (isRejected || attempt === MAX_SIGN_IN_ATTEMPTS) {
+        throw error;
+      }
+      await delay(1000 * attempt);
+    }
+  }
+}
+
+function createFederatedClient() {
+  const { ANTHROPIC_FEDERATION_RULE_ID, ANTHROPIC_ORGANIZATION_ID, ANTHROPIC_SERVICE_ACCOUNT_ID, ANTHROPIC_WORKSPACE_ID } = process.env;
+  if (!ANTHROPIC_ORGANIZATION_ID || !ANTHROPIC_SERVICE_ACCOUNT_ID) {
+    throw new Error('Workload Identity Federation requires ANTHROPIC_ORGANIZATION_ID and ANTHROPIC_SERVICE_ACCOUNT_ID.');
+  }
+  const signIn = oidcFederationProvider({
+    identityTokenProvider: fetchGitHubActionsIdToken,
+    federationRuleId: ANTHROPIC_FEDERATION_RULE_ID,
+    organizationId: ANTHROPIC_ORGANIZATION_ID,
+    serviceAccountId: ANTHROPIC_SERVICE_ACCOUNT_ID,
+    workspaceId: ANTHROPIC_WORKSPACE_ID,
+    baseURL: (process.env.ANTHROPIC_BASE_URL || FEDERATION_AUDIENCE).replace(/\/+$/, ''),
+    fetch: signInFetch,
+  });
+  return new Anthropic({ credentials: () => signInWithRetry(signIn) });
+}
+
 /**
- * Get the Anthropic client
+ * Get the Anthropic client. Uses ANTHROPIC_API_KEY when set, else Workload
+ * Identity Federation in GitHub Actions.
  * @returns {Anthropic} The Anthropic client
  */
 function getAnthropicClient() {
@@ -34,10 +91,17 @@ function getAnthropicClient() {
     return anthropic;
   }
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    throw new Error('ANTHROPIC_API_KEY is required for analysis. Set it in env or .env before running analyze.');
+  if (apiKey) {
+    anthropic = new Anthropic({ apiKey });
   }
-  anthropic = new Anthropic({ apiKey });
+  else if (process.env.ANTHROPIC_FEDERATION_RULE_ID && process.env.ACTIONS_ID_TOKEN_REQUEST_URL) {
+    anthropic = createFederatedClient();
+  }
+  else {
+    throw new Error(
+      'No Anthropic credentials found. Set ANTHROPIC_API_KEY in env or .env, or configure Workload Identity Federation in GitHub Actions.'
+    );
+  }
   return anthropic;
 }
 

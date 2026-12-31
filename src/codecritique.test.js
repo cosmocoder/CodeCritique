@@ -149,6 +149,15 @@ describe('codecritique.sh', () => {
     expect(stderr).toContain('Warning: ANTHROPIC_API_KEY is not set.');
   });
 
+  it('does not warn when Workload Identity Federation is configured in GitHub Actions', async () => {
+    const { stderr } = await runWrapper(null, [], 'codecritique', {
+      ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_test',
+      ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.actions.example.test/request',
+    });
+
+    expect(stderr).toBe('');
+  });
+
   it('reports unreadable .env paths without an internal stack', async () => {
     await expect(runWrapper(null, [], 'codecritique', {}, true)).rejects.toMatchObject({
       stderr: expect.stringMatching(/^Unable to load \.env: .+\n$/),
