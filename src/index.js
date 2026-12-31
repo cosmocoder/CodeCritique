@@ -31,7 +31,7 @@ import { reviewFile, reviewFiles, reviewPullRequest } from './rag-review.js';
 import { execGitSafe } from './utils/command.js';
 import { ensureBranchExists, findParentBranch } from './utils/git.js';
 import { diagnosticLog, isDebugEnabled, isVerboseEnabled, verboseLog } from './utils/logging.js';
-import { collectPRLevelFindings, getFileLevelIssueCount, hasPRLevelFindings } from './utils/review-results.js';
+import { hasPRLevelFindings, summarizeReview } from './utils/review-results.js';
 import { configureCleanStdoutForDataOutput, isBrokenStdoutPipeError, writeStdout } from './utils/stdout.js';
 
 async function cleanupEmbeddingsSystemIfInitialized() {
@@ -1115,15 +1115,17 @@ async function emitErrorReviewOutputIfNeeded(options, error, aggregateResult = {
  * @param {Object} aggregateResult - Full review result with PR-level context
  */
 async function outputJson(reviewResults, options, aggregateResult = {}) {
-  const prLevelFindings = collectPRLevelFindings(reviewResults, aggregateResult);
-  const fileLevelIssues = getFileLevelIssueCount(reviewResults);
+  const { totalFiles, filesWithIssues, skippedFiles, errorFiles, prLevelFindings, fileLevelIssues, totalIssues } = summarizeReview(
+    reviewResults,
+    aggregateResult
+  );
 
   // Structure the output to be informative
   const output = {
     summary: {
-      totalFilesReviewed: reviewResults.length,
-      filesWithIssues: reviewResults.filter((r) => r.success && !r.skipped && r.results?.issues?.length > 0).length,
-      totalIssues: fileLevelIssues + prLevelFindings.issues.length,
+      totalFilesReviewed: totalFiles,
+      filesWithIssues,
+      totalIssues,
       fileLevelIssues,
       prLevelIssues: prLevelFindings.issues.length,
       issuesWithCodeSuggestions: reviewResults.reduce((sum, r) => {
@@ -1132,8 +1134,8 @@ async function outputJson(reviewResults, options, aggregateResult = {}) {
         }
         return sum + r.results.issues.filter((issue) => issue.codeSuggestion).length;
       }, 0),
-      skippedFiles: reviewResults.filter((r) => r.skipped).length,
-      errorFiles: reviewResults.filter((r) => !r.success).length,
+      skippedFiles,
+      errorFiles,
       incomplete: aggregateResult.success === false,
       error: aggregateResult.success === false ? aggregateResult.error : undefined,
     },
@@ -1183,12 +1185,10 @@ async function outputJson(reviewResults, options, aggregateResult = {}) {
  * @param {Object} aggregateResult - Full review result with PR-level context
  */
 async function outputMarkdown(reviewResults, options, aggregateResult = {}) {
-  const totalFiles = reviewResults.length;
-  const filesWithIssues = reviewResults.filter((r) => r.success && !r.skipped && r.results?.issues?.length > 0).length;
-  const skippedFiles = reviewResults.filter((r) => r.skipped).length;
-  const errorFiles = reviewResults.filter((r) => !r.success).length;
-  const prLevelFindings = collectPRLevelFindings(reviewResults, aggregateResult);
-  const totalIssues = getFileLevelIssueCount(reviewResults) + prLevelFindings.issues.length;
+  const { totalFiles, filesWithIssues, skippedFiles, errorFiles, prLevelFindings, totalIssues } = summarizeReview(
+    reviewResults,
+    aggregateResult
+  );
 
   const lines = [
     '# AI Code Review Results (RAG Approach)',
@@ -1283,12 +1283,10 @@ async function outputMarkdown(reviewResults, options, aggregateResult = {}) {
  * @param {Object} aggregateResult - Full review result with PR-level context
  */
 function outputText(reviewResults, cliOptions, aggregateResult = {}) {
-  const totalFiles = reviewResults.length;
-  const filesWithIssues = reviewResults.filter((r) => r.success && !r.skipped && r.results?.issues?.length > 0).length;
-  const skippedFiles = reviewResults.filter((r) => r.skipped).length;
-  const errorFiles = reviewResults.filter((r) => !r.success).length;
-  const prLevelFindings = collectPRLevelFindings(reviewResults, aggregateResult);
-  const totalIssues = getFileLevelIssueCount(reviewResults) + prLevelFindings.issues.length;
+  const { totalFiles, filesWithIssues, skippedFiles, errorFiles, prLevelFindings, totalIssues } = summarizeReview(
+    reviewResults,
+    aggregateResult
+  );
 
   console.log(chalk.bold.blue('\n===== AI Code Review Summary ====='));
   console.log(`Files Analyzed: ${chalk.bold(totalFiles)}`);
