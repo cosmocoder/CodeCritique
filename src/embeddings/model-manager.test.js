@@ -86,6 +86,10 @@ describe('ModelManager', () => {
       expect(modelManager.isInitialized()).toBe(true);
     });
 
+    it('should reject when no attempt is allowed', async () => {
+      await expect(new ModelManager({ maxRetries: -1 }).initialize()).rejects.toThrow('Failed to initialize model');
+    });
+
     it('should return existing model if already initialized', async () => {
       await modelManager.initialize();
       await modelManager.initialize();

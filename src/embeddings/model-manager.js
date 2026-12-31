@@ -125,9 +125,13 @@ export class ModelManager {
           }
         }
 
+        if (!this.embeddingModel) {
+          throw createModelInitializationError(`Failed to initialize model: maxRetries is ${this.maxRetries}`);
+        }
+
         // Clear the initialization promise since we're done
         this.modelInitializationPromise = null;
-        return /** @type {FlagEmbedding} */ (this.embeddingModel);
+        return this.embeddingModel;
       }
       catch (/** @type {any} */ err) {
         // Clear the initialization promise on error
