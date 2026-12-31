@@ -478,10 +478,9 @@ describe('DatabaseManager', () => {
       mockQuery();
       const originalError = new Error('Add failed');
       mockTable.add.mockRejectedValue(originalError);
-      await expect(dbManager.storeProjectSummary('/test/project/deep', {})).rejects.toMatchObject({
-        message: 'Failed to store project summary: Add failed',
-        originalError,
-      });
+      const error = await dbManager.storeProjectSummary('/test/project/deep', {}).catch((rejection) => rejection);
+      expect(error).toMatchObject({ message: 'Failed to store project summary: Add failed', code: 'DB_QUERY_FAILED' });
+      expect(error.originalError).toBe(originalError);
     });
   });
 
@@ -562,10 +561,9 @@ describe('DatabaseManager', () => {
       mockTable.countRows.mockResolvedValue(100);
       const originalError = new Error('Critical error');
       mockTable.optimize.mockRejectedValue(originalError);
-      await expect(dbManager.updatePRCommentsIndex()).rejects.toMatchObject({
-        message: 'Failed to update PR comments index: Critical error',
-        originalError,
-      });
+      const error = await dbManager.updatePRCommentsIndex().catch((rejection) => rejection);
+      expect(error).toMatchObject({ message: 'Failed to update PR comments index: Critical error', code: 'DB_QUERY_FAILED' });
+      expect(error.originalError).toBe(originalError);
     });
 
     it('should handle table not found', async () => {
