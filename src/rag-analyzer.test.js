@@ -198,6 +198,90 @@ describe('rag-analyzer', () => {
       expect(result.error).toContain('LLM unavailable');
     });
 
+    it('should send the complete response schema to the LLM', async () => {
+      setupSuccessfulLLMResponse();
+
+      await runAnalysis('/test/file.js');
+
+      const fileIssue = {
+        type: 'object',
+        properties: {
+          type: { type: 'string' },
+          severity: { type: 'string' },
+          description: { type: 'string' },
+          lineNumbers: {
+            type: 'array',
+            items: { type: 'number' },
+          },
+          suggestion: { type: 'string' },
+          codeSuggestion: {
+            type: 'object',
+            properties: {
+              startLine: { type: 'number' },
+              endLine: { type: 'number' },
+              oldCode: { type: 'string' },
+              newCode: { type: 'string' },
+            },
+            required: ['startLine', 'oldCode', 'newCode'],
+          },
+          category: { type: 'string' },
+        },
+        required: ['type', 'severity', 'description', 'lineNumbers'],
+      };
+      const expectedSchema = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          summary: { type: 'string' },
+          issues: {
+            type: 'array',
+            items: fileIssue,
+          },
+          crossFileIssues: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                severity: { type: 'string' },
+                message: { type: 'string' },
+                files: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+                suggestion: { type: 'string' },
+                category: { type: 'string' },
+              },
+              required: ['type', 'severity', 'message', 'files'],
+            },
+          },
+          fileSpecificIssues: {
+            type: 'object',
+            additionalProperties: {
+              type: 'array',
+              items: fileIssue,
+            },
+          },
+          recommendations: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                category: { type: 'string' },
+                suggestion: { type: 'string' },
+                priority: { type: 'string' },
+                impact: { type: 'string' },
+              },
+              required: ['category', 'suggestion'],
+            },
+          },
+        },
+        required: ['summary'],
+      };
+      const { jsonSchema } = llm.sendPromptToClaude.mock.calls[0][1];
+      expect(JSON.stringify(jsonSchema)).toBe(JSON.stringify(expectedSchema));
+    });
+
     it('should forward batch transport options to the LLM', async () => {
       setupSuccessfulLLMResponse();
 
@@ -464,8 +548,8 @@ describe('rag-analyzer', () => {
         json: {
           summary: 'Found issues',
           issues: [
-            { severity: 'medium', message: 'Issue 1', line: 10 },
-            { severity: 'high', message: 'Issue 2', line: 20 },
+            { type: 'bug', severity: 'medium', description: 'Issue 1', lineNumbers: [10] },
+            { type: 'bug', severity: 'high', description: 'Issue 2', lineNumbers: [20] },
           ],
         },
       });
@@ -573,21 +657,28 @@ describe('rag-analyzer', () => {
     });
 
     it.each([
-      ['cross-file issues', { crossFileIssues: [{ message: 'Cross-file issue', severity: 'medium', files: ['a.js', 'b.js'] }] }],
-      ['file-specific issues', { fileSpecificIssues: { 'file.js': [{ message: 'Issue', line: 5 }] } }],
-      ['recommendations', { recommendations: ['Add tests', 'Update docs', 'Refactor'] }],
-    ])('should handle holistic review with %s', async (_, responseOverrides) => {
+      [
+        'cross-file issues',
+        { crossFileIssues: [{ type: 'bug', message: 'Cross-file issue', severity: 'medium', files: ['a.js', 'b.js'] }] },
+      ],
+      [
+        'file-specific issues',
+        { fileSpecificIssues: { 'file.js': [{ type: 'bug', severity: 'medium', description: 'Issue', lineNumbers: [5] }] } },
+      ],
+      ['recommendations', { recommendations: [{ category: 'testing', suggestion: 'Add tests' }] }],
+    ])('should return %s from a holistic review', async (_, responseOverrides) => {
       llm.sendPromptToClaude.mockResolvedValue(createMockHolisticReviewResponse(responseOverrides));
       const result = await runAnalysis('PR_HOLISTIC_REVIEW', setupHolisticReviewOptions());
       expect(result.success).toBe(true);
+      expect(result.results).toMatchObject(responseOverrides);
     });
 
     it('should filter low severity cross-file issues', async () => {
       llm.sendPromptToClaude.mockResolvedValue(
         createMockHolisticReviewResponse({
           crossFileIssues: [
-            { severity: 'low', message: 'Minor', files: ['a.js'] },
-            { severity: 'high', message: 'Critical', files: ['b.js'] },
+            { type: 'bug', severity: 'low', message: 'Minor', files: ['a.js'] },
+            { type: 'bug', severity: 'high', message: 'Critical', files: ['b.js'] },
           ],
         })
       );
@@ -602,8 +693,8 @@ describe('rag-analyzer', () => {
         createMockHolisticReviewResponse({
           fileSpecificIssues: {
             'file.js': [
-              { severity: 'low', description: 'Minor issue' },
-              { severity: 'critical', description: 'Critical issue' },
+              { type: 'bug', severity: 'low', description: 'Minor issue', lineNumbers: [1] },
+              { type: 'bug', severity: 'critical', description: 'Critical issue', lineNumbers: [2] },
             ],
           },
         })
@@ -727,7 +818,7 @@ describe('rag-analyzer', () => {
       loadFeedbackData.mockResolvedValue({ issues: [{ description: 'Already fixed' }] });
       shouldSkipSimilarIssue.mockReturnValue(true);
       llm.sendPromptToClaude.mockResolvedValue({
-        json: { summary: 'Review', issues: [{ severity: 'high', description: 'Similar to dismissed' }] },
+        json: { summary: 'Review', issues: [{ type: 'bug', severity: 'high', description: 'Similar to dismissed', lineNumbers: [1] }] },
       });
       const result = await runAnalysis('/test/file.js', { trackFeedback: true, feedbackPath: '/test/feedback.json' });
       expect(result.success).toBe(true);
@@ -742,8 +833,8 @@ describe('rag-analyzer', () => {
         json: {
           summary: 'Review',
           issues: [
-            { severity: 'high', description: 'Keep this' },
-            { severity: 'high', description: 'Skip this' },
+            { type: 'bug', severity: 'high', description: 'Keep this', lineNumbers: [1] },
+            { type: 'bug', severity: 'high', description: 'Skip this', lineNumbers: [2] },
           ],
         },
       });
@@ -1262,7 +1353,7 @@ describe('rag-analyzer', () => {
       llm.sendPromptToClaude.mockResolvedValue({
         json: {
           summary: 'Comprehensive review with all context',
-          issues: [{ severity: 'medium', description: 'Consider using shared helper', lineNumbers: [10, 15] }],
+          issues: [{ type: 'bug', severity: 'medium', description: 'Consider using shared helper', lineNumbers: [10, 15] }],
         },
       });
       const result = await runAnalysis('/test/feature.js', { verbose: true, customDocs: ['/docs/internal.md'] });

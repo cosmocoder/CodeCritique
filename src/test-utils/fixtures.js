@@ -9,6 +9,8 @@
  * @typedef {import('../embeddings/types.js').SearchResult} SearchResult
  * @typedef {import('../embeddings/types.js').DocumentChunk} DocumentChunk
  * @typedef {import('@lancedb/lancedb').Table} LanceDBTable
+ * @typedef {import('../utils/review-results.js').ReviewIssue} ReviewIssue
+ * @typedef {import('../utils/review-results.js').ReviewResponse} ReviewResponse
  */
 
 // ============================================================================
@@ -147,14 +149,6 @@ function createMockLLMResponse(json, text = null) {
 }
 
 /**
- * @typedef {Object} ReviewIssue
- * @property {string} severity - Issue severity (high, medium, low)
- * @property {string} description - Issue description
- * @property {number} [line] - Line number
- * @property {string} [suggestion] - Suggested fix
- */
-
-/**
  * Creates a successful code review response
  * @param {ReviewIssue[]} issues - List of issues
  * @param {string} summary - Review summary
@@ -166,7 +160,7 @@ export function createMockReviewResponse(issues = [], summary = 'Review complete
 
 /**
  * Creates a holistic PR review response
- * @param {{summary?: string, crossFileIssues?: Array, fileSpecificIssues?: Object, recommendations?: Array}} options - Response options
+ * @param {Partial<Omit<ReviewResponse, 'issues'>>} options - Response options
  * @returns {LLMResponse} Mock holistic review response
  */
 export function createMockHolisticReviewResponse(options = {}) {

@@ -57,6 +57,27 @@
  */
 
 /**
+ * @typedef {Object} CrossFileIssueResponse
+ * @property {string} type
+ * @property {string} severity
+ * @property {string} message
+ * @property {string[]} files
+ * @property {string} [suggestion]
+ * @property {string} [category]
+ */
+
+/**
+ * Structured model output. Keep it aligned with the response schema in `rag-analyzer.js`.
+ *
+ * @typedef {Object} ReviewResponse
+ * @property {string} summary
+ * @property {ReviewIssue[]} [issues]
+ * @property {CrossFileIssueResponse[]} [crossFileIssues]
+ * @property {Record<string, ReviewIssue[]>} [fileSpecificIssues]
+ * @property {Array<Recommendation & { category: string, suggestion: string }>} [recommendations]
+ */
+
+/**
  * Holistic findings, either direct or wrapped in `results`.
  *
  * @typedef {HolisticFindings & { results?: HolisticFindings }} HolisticAnalysis
