@@ -450,7 +450,11 @@ export class FileProcessor {
 
     if (fileTable) {
       try {
-        const existingRecords = await fileTable.query().where(`project_path = '${escapedBaseDir}'`).toArray();
+        const existingRecords = await fileTable
+          .query()
+          .where(`project_path = '${escapedBaseDir}'`)
+          .select(['path', 'id', 'content_hash'])
+          .toArray();
         for (const record of existingRecords) {
           if (!existingFilesMap.has(record.path)) {
             existingFilesMap.set(record.path, []);
@@ -466,7 +470,11 @@ export class FileProcessor {
 
     if (documentChunkTable) {
       try {
-        const existingChunks = await documentChunkTable.query().where(`project_path = '${escapedBaseDir}'`).toArray();
+        const existingChunks = await documentChunkTable
+          .query()
+          .where(`project_path = '${escapedBaseDir}'`)
+          .select(['original_document_path', 'id', 'content_hash'])
+          .toArray();
         for (const chunk of existingChunks) {
           if (!existingDocChunksMap.has(chunk.original_document_path)) {
             existingDocChunksMap.set(chunk.original_document_path, []);

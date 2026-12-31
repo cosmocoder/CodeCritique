@@ -1,4 +1,7 @@
 import fs from 'node:fs';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createMockTable, createMockModelManager, createMockDatabaseManager } from '../test-utils/fixtures.js';
 import { shouldProcessFile, isDocumentationFile } from '../utils/file-validation.js';
 import { extractMarkdownChunks } from '../utils/markdown.js';
@@ -212,6 +215,7 @@ describe('FileProcessor', () => {
       fs.readdirSync.mockReturnValue([createDirEntry('file.js')]);
       mockTable.query.mockReturnValue({
         where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockResolvedValue([{ id: 'existing-structure', content_hash: 'different' }]),
       });
       await processor.generateDirectoryStructureEmbedding();
@@ -405,6 +409,7 @@ describe('FileProcessor', () => {
       setupFileSystemMocks();
       mockTable.query.mockReturnValue({
         where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockResolvedValue([{ path: 'file.js', content_hash: 'abc12345', last_modified: new Date().toISOString() }]),
       });
       const result = await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
@@ -416,6 +421,7 @@ describe('FileProcessor', () => {
       setupFileSystemMocks();
       mockTable.query.mockReturnValue({
         where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockResolvedValue([{ path: 'file.js', content_hash: 'abc12345', last_modified: '2000-01-01T00:00:00.000Z' }]),
       });
       const result = await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
@@ -431,6 +437,7 @@ describe('FileProcessor', () => {
       setupFileSystemMocks(changedRawContent);
       mockTable.query.mockReturnValue({
         where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockResolvedValue([{ id: 'old-record', path: 'file.js', content_hash: mockHashFor(oldTruncatedContent) }]),
       });
 
@@ -444,6 +451,7 @@ describe('FileProcessor', () => {
       setupFileSystemMocks();
       mockTable.query.mockReturnValue({
         where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
         toArray: vi
           .fn()
           .mockResolvedValue([{ id: 'old-record', path: 'file.js', content_hash: 'different', last_modified: new Date().toISOString() }]),
@@ -457,6 +465,7 @@ describe('FileProcessor', () => {
       setupFileSystemMocks();
       mockTable.query.mockReturnValue({
         where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
         toArray: vi
           .fn()
           .mockResolvedValue([{ id: 'old-record', path: 'file.js', content_hash: 'different', last_modified: new Date().toISOString() }]),
@@ -471,6 +480,7 @@ describe('FileProcessor', () => {
       setupFileSystemMocks();
       mockTable.query.mockReturnValue({
         where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockRejectedValue(new Error('Query failed')),
       });
       await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
@@ -550,6 +560,7 @@ describe('FileProcessor', () => {
       const docMockTable = createMockTable({
         query: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnThis(),
+          select: vi.fn().mockReturnThis(),
           toArray: vi.fn().mockResolvedValue([{ id: 'doc.md#section-1_1', original_document_path: 'doc.md', content_hash: 'abc12345' }]),
         }),
       });
@@ -636,6 +647,18 @@ describe('FileProcessor', () => {
       expect(extractMarkdownChunks).not.toHaveBeenCalled();
     });
 
+    it('should load only the columns the inventory comparison reads', async () => {
+      const fileTable = createMockTable();
+      const chunkTable = createMockTable();
+      mockDatabaseManager.getTable.mockImplementation((tableName) =>
+        Promise.resolve(tableName === 'document_chunk_embeddings' ? chunkTable : fileTable)
+      );
+      setupFileSystemMocks();
+      await processor.processBatchEmbeddings(['/test/file.js'], { baseDir: '/test' });
+      expect(fileTable.query.mock.results[0].value.select).toHaveBeenCalledWith(['path', 'id', 'content_hash']);
+      expect(chunkTable.query.mock.results[0].value.select).toHaveBeenCalledWith(['original_document_path', 'id', 'content_hash']);
+    });
+
     it('should prune stale embeddings on full scans', async () => {
       setupFileSystemMocks('# Title');
       await processor.processBatchEmbeddings(['/test/doc.md'], { baseDir: '/test', runMode: 'full' });
@@ -683,5 +706,110 @@ describe('FileProcessor', () => {
       await processor.cleanup();
       expect(console.error).toHaveBeenCalledWith(expect.stringContaining('Error during cleanup'));
     });
+  });
+});
+
+describe('FileProcessor incremental runs with real LanceDB', () => {
+  let RealFileProcessor;
+  let RealDatabaseManager;
+  let dir;
+  let projectDir;
+  let databaseManager;
+  let processor;
+  let modelManager;
+
+  beforeAll(async () => {
+    for (const moduleName of [
+      'node:fs',
+      'node:crypto',
+      '../utils/file-validation.js',
+      '../utils/language-detection.js',
+      '../utils/markdown.js',
+    ]) {
+      vi.doUnmock(moduleName);
+    }
+    vi.resetModules();
+    ({ FileProcessor: RealFileProcessor } = await vi.importActual('./file-processor.js'));
+    ({ DatabaseManager: RealDatabaseManager } = await vi.importActual('./database.js'));
+  });
+
+  beforeEach(async () => {
+    dir = await realpath(await mkdtemp(join(tmpdir(), 'test-')));
+    projectDir = join(dir, 'project');
+    await mkdir(projectDir);
+    databaseManager = new RealDatabaseManager({ dbPath: join(dir, 'db') });
+    modelManager = createMockModelManager({
+      calculateEmbeddingBatch: vi.fn(async (contents) => contents.map(() => createMockEmbedding())),
+    });
+    processor = new RealFileProcessor({ modelManager, databaseManager });
+  });
+
+  afterEach(async () => {
+    await databaseManager.cleanup();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const write = (name, content) => writeFile(join(projectDir, name), content);
+
+  const run = (names, runMode) =>
+    processor.processBatchEmbeddings(
+      names.map((name) => join(projectDir, name)),
+      { baseDir: projectDir, runMode, respectGitignore: false }
+    );
+
+  const rows = async (tableName, column, filter = 'true') => {
+    const table = await databaseManager.getTable(tableName);
+    const records = await table.query().where(filter).select([column, 'content']).toArray();
+    return records.map((record) => [record[column], record.content]).sort();
+  };
+
+  const fileRows = () => rows(processor.fileEmbeddingsTable, 'path', "type = 'file'");
+  const chunkRows = () => rows(processor.documentChunkTable, 'original_document_path');
+
+  const seed = async () => {
+    await write('a.js', 'const a = 1;');
+    await write('b.js', 'const b = 1;');
+    await write('a.md', '# A\n\n## Usage\n\nFirst text.');
+    await write('b.md', '# B\n\n## Usage\n\nOther text.');
+    await run(['a.js', 'b.js', 'a.md', 'b.md'], 'full');
+  };
+
+  it('should skip unchanged files and documents', async () => {
+    await seed();
+    const chunksBefore = await chunkRows();
+    modelManager.calculateEmbeddingBatch.mockClear();
+
+    const results = await run(['a.js', 'b.js', 'a.md', 'b.md'], 'full');
+
+    expect(results).toMatchObject({ processed: 0, skipped: 4, failed: 0 });
+    expect(modelManager.calculateEmbeddingBatch).not.toHaveBeenCalled();
+    expect(await chunkRows()).toEqual(chunksBefore);
+  });
+
+  it('should replace changed rows without duplicates', async () => {
+    await seed();
+    const chunkCount = (await chunkRows()).length;
+    await write('a.js', 'const a = 2;');
+    await write('a.md', '# A\n\n## Usage\n\nSecond text.');
+
+    await run(['a.js', 'b.js', 'a.md', 'b.md'], 'full');
+
+    expect((await fileRows()).filter(([rowPath]) => rowPath === 'a.js')).toEqual([['a.js', 'const a = 2;']]);
+    const chunks = await chunkRows();
+    expect(chunks).toHaveLength(chunkCount);
+    expect(JSON.stringify(chunks)).toContain('Second text.');
+    expect(JSON.stringify(chunks)).not.toContain('First text.');
+  });
+
+  it.each([
+    ['full', ['a.js', 'a.md']],
+    ['partial', ['a.js', 'a.md', 'b.js', 'b.md']],
+  ])('should leave the expected rows after a %s run without b', async (runMode, expectedPaths) => {
+    await seed();
+
+    await run(['a.js', 'a.md'], runMode);
+
+    const paths = [...(await fileRows()), ...(await chunkRows())].map(([rowPath]) => rowPath);
+    expect([...new Set(paths)].sort()).toEqual(expectedPaths);
   });
 });

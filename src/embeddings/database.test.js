@@ -1,4 +1,7 @@
 import fs from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import * as lancedb from '@lancedb/lancedb';
 import { DatabaseManager } from './database.js';
 
@@ -417,16 +420,30 @@ describe('DatabaseManager', () => {
 
     it('should prune stale document chunks only for missing live docs', async () => {
       mockDb.tableNames.mockResolvedValue(['document_chunk_embeddings']);
-      mockTable.query.mockReturnValue({
+      const query = {
+        select: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockResolvedValue([
-          { id: 'keep-doc', original_document_path: 'docs/keep.md', project_path: '/test/project/deep' },
-          { id: 'drop-doc', original_document_path: 'docs/drop.md', project_path: '/test/project/deep' },
+          { id: 'keep-doc', original_document_path: 'docs/keep.md' },
+          { id: 'drop-doc', original_document_path: 'docs/drop.md' },
         ]),
-      });
+      };
+      mockTable.query.mockReturnValue(query);
       const deleted = await dbManager.pruneProjectDocumentChunks('/test/project/deep', new Set(['docs/keep.md']));
       expect(deleted).toBe(1);
+      expect(query.select).toHaveBeenCalledWith(['id', 'original_document_path']);
       expect(mockTable.delete).toHaveBeenCalledWith(expect.stringContaining('drop-doc'));
+    });
+  });
+
+  describe('getEmbeddingStats', () => {
+    it('should count project rows without loading them', async () => {
+      mockDb.tableNames.mockResolvedValue(['file_embeddings']);
+      mockTable.countRows.mockResolvedValue(3);
+      const stats = await dbManager.getEmbeddingStats('/test/project/deep');
+      expect(stats.totalCount).toBe(3);
+      expect(mockTable.countRows).toHaveBeenCalledWith("project_path = '/test/project/deep'");
+      expect(mockTable.query).not.toHaveBeenCalled();
     });
   });
 
@@ -683,5 +700,65 @@ describe('DatabaseManager', () => {
       expect(schema.fields).toBeDefined();
       expect(schema.fields.length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('DatabaseManager.getEmbeddingStats with real LanceDB', () => {
+  let RealDatabaseManager;
+  let dir;
+  let manager;
+
+  beforeAll(async () => {
+    vi.doUnmock('@lancedb/lancedb');
+    vi.doUnmock('node:fs');
+    vi.resetModules();
+    ({ DatabaseManager: RealDatabaseManager } = await vi.importActual('./database.js'));
+  });
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'test-'));
+    manager = new RealDatabaseManager({ dbPath: join(dir, 'db'), embeddingDimensions: 4 });
+  });
+
+  afterEach(async () => {
+    await manager.cleanup();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const row = (projectPath, name) => ({
+    id: `${projectPath}/${name}`,
+    content: name,
+    type: 'file',
+    name,
+    path: name,
+    project_path: projectPath,
+    language: 'javascript',
+    content_hash: name,
+    last_modified: '2026-01-01T00:00:00.000Z',
+    vector: [0.1, 0.2, 0.3, 0.4],
+  });
+
+  it('should count zero when the database has no tables', async () => {
+    await manager.getDBConnection();
+    const stats = await manager.getEmbeddingStats('/projects/a');
+    expect(stats.totalCount).toBe(0);
+    expect(stats.tables[manager.fileEmbeddingsTable]).toBe(0);
+  });
+
+  it('should count only the rows of the requested project', async () => {
+    await manager.getDB();
+    const table = await manager.getTable(manager.fileEmbeddingsTable);
+    await table.add([row('/projects/a', 'one'), row('/projects/a', 'two'), row("/projects/o'brien", 'three')]);
+
+    for (const [projectPath, expected] of [
+      ['/projects/a', 2],
+      ["/projects/o'brien", 1],
+      ['/projects/empty', 0],
+    ]) {
+      const stats = await manager.getEmbeddingStats(projectPath);
+      expect(stats.tables[manager.fileEmbeddingsTable]).toBe(expected);
+      expect(stats.totalCount).toBe(expected);
+    }
+    expect((await manager.getEmbeddingStats()).totalCount).toBe(3);
   });
 });
