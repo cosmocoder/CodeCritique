@@ -86,15 +86,6 @@ afterEach(() => {
 // Helper to create mock embedding vectors (384 dimensions for BGE-Small)
 globalThis.createMockEmbedding = (dim = 384, value = 0.1) => new Array(dim).fill(value);
 
-// Helper to create a mock file stats object
-globalThis.createMockStats = (overrides = {}) => ({
-  size: 1000,
-  isFile: () => true,
-  isDirectory: () => false,
-  mtime: new Date(),
-  ...overrides,
-});
-
 // Helper to mock all console methods - suppresses output during tests
 // Usage: Call in beforeEach() to suppress console output
 // NOTE: Console is already suppressed by default. Use this only if you need
