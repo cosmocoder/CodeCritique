@@ -214,8 +214,8 @@ describe('FileProcessor', () => {
         where: vi.fn().mockReturnThis(),
         toArray: vi.fn().mockResolvedValue([{ id: 'existing-structure', content_hash: 'different' }]),
       });
-      await processor.generateDirectoryStructureEmbedding();
-      expect(mockTable.delete).toHaveBeenCalled();
+      await processor.generateDirectoryStructureEmbedding({ rootDir: '/project' });
+      expect(mockTable.delete).toHaveBeenCalledWith("project_path = '/project' AND id IN ('existing-structure')");
     });
 
     it('should return false when embedding calculation fails', async () => {
